@@ -362,7 +362,7 @@ function viewInicio(){
   }
   if (driveOn() && S.drive.auto && S.drive.pending) h += '<div class="ban"><i class="ti ti-cloud-upload" style="font-size:22px"></i><div style="flex:1">Hay cambios sin copiar en Google Drive.</div><button class="btn pri" data-a="drivenow">Copiar</button></div>';
   h += '<div class="hello">'+avatar(p)+'<span>Hola, <b style="font-weight:800">'+esc(p.name)+'</b></span></div>';
-  h += '<div class="card blue"><div class="tag">Frase del día</div><div class="phrase">"'+esc(phraseOfDay())+'"</div></div>';
+  h += '<div class="card blue"><div class="tag">Hazme caso:</div><div class="phrase">"'+esc(phraseOfDay())+'"</div></div>';
   // anillo + tarjetas
   const ringLabel = u==='km' ? 'de '+nf(m)+' km' : 'de '+nf(m,0)+' entrenos';
   h += '<div class="stats"><div class="card ringc">'+ring(u==='km'?nf(wv):wv, wv, m, ringLabel)+'<div class="muted" style="margin-top:2px">Esta semana</div></div><div class="col">'+goalCard()+
