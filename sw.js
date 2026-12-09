@@ -1,5 +1,5 @@
 // gymSis · service worker (permite usar la app sin conexión)
-const CACHE = 'gymsis-1.1';
+const CACHE = 'gymsis-1.2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -7,13 +7,23 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== 'gymsis-share').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Android: PDF de receta compartido desde otra app (WhatsApp...) hacia gymSis
+  if (req.method === 'POST' && url.pathname.endsWith('/compartir')) {
+    e.respondWith((async () => {
+      try { const fd = await req.formData(); const f = fd.get('file');
+        if (f) { const c = await caches.open('gymsis-share'); await c.put('./shared-file', new Response(f, {headers:{'Content-Type':'application/pdf'}})); }
+      } catch (err) {}
+      return Response.redirect('./#compartido', 303);
+    })());
+    return;
+  }
+  if (req.method !== 'GET') return;
   // Google (inicio de sesión y Drive): siempre por internet
   if (url.hostname.endsWith('googleapis.com') || url.hostname === 'accounts.google.com') return;
   // Páginas de la app: primero internet (para coger actualizaciones), si no hay, la copia guardada

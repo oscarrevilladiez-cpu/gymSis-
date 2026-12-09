@@ -186,6 +186,7 @@ button.dot{padding:0;color:var(--az)}
 <div id="toast"></div>
 <input type="file" id="photoin" accept="image/*" hidden>
 <input type="file" id="importin" accept="application/json,.json" hidden>
+<input type="file" id="pdfin" accept="application/pdf,.pdf" hidden>
 <datalist id="exlist"></datalist>
 <script>
 'use strict';
@@ -197,7 +198,7 @@ button.dot{padding:0;color:var(--az)}
 const CFG = {
   GOOGLE_CLIENT_ID: '684949292227-1e1nj3q5lepgh68rqin09b0nko9dk9vr.apps.googleusercontent.com'
 };
-const VERSION = '1.1';
+const VERSION = '1.2';
 const KEY = 'gymsis-datos';
 
 /* ---------- Frases del día ---------- */
@@ -341,7 +342,9 @@ function render(keepScroll){
     if (['recetas','batido','cesta','menu'].includes(name)) seedRecipes();
     app.innerHTML = name==='entreno' ? viewEntreno() : name==='perfil' ? viewPerfil() :
       name==='recetas' ? viewRecetas() : name==='receta' ? viewReceta(arg) : name==='editreceta' ? viewEditReceta(arg) :
-      name==='batido' ? viewBatido() : name==='cesta' ? viewCesta() : name==='menu' ? viewMenu() : viewInicio();
+      name==='batido' ? viewBatido() : name==='cesta' ? viewCesta() : name==='menu' ? viewMenu() :
+      name==='compartido' ? '<div class="empty" style="padding-top:60px">Recibiendo la receta…</div>' : viewInicio();
+    if (name==='compartido') receiveShared();
   }
   if (keepScroll) window.scrollTo(0,y);
 }
@@ -1239,8 +1242,9 @@ function viewImport(code){
 }
 function renderReceive(){
   openSheet('<div class="top"><div class="ttl" style="font-size:19px"><i class="ti ti-download"></i>Recibir receta</div><button class="ib" data-a="close" aria-label="Cerrar"><i class="ti ti-x"></i></button></div>'+
-    '<p class="muted">Pega aquí el mensaje o el enlace que te han mandado.</p><textarea id="rcvtxt" placeholder="https://…#r=…" style="min-height:110px"></textarea><div class="err" id="rcverr"></div>'+
-    '<button class="btn pri full" style="margin-top:8px" data-a="rcvsave">Guardar receta</button>');
+    '<p>Elige el PDF de la receta que te han mandado. Si te llegó por WhatsApp, primero guárdalo en el móvil:</p>'+
+    '<p class="muted"><b>iPhone:</b> abre el PDF en WhatsApp, pulsa Compartir y "Guardar en Archivos".<br><b>Android:</b> pulsa el PDF para descargarlo.</p>'+
+    '<div class="err" id="rcverr"></div><button class="btn pri full" style="margin-top:8px" data-a="pickpdf"><i class="ti ti-file-type-pdf"></i>Elegir PDF</button>');
 }
 
 /* ---------- Acciones de recetas ---------- */
@@ -1275,15 +1279,210 @@ Object.assign(A, {
   menuclear: () => { const wk = menuWeek(); if (wk[MS.i]) delete wk[MS.i][MS.k]; save(); closeSheet(); MS = null; render(true); },
   menucart: () => { const wk = menuWeek(); let n = 0; Object.values(wk).forEach(day => Object.values(day||{}).forEach(v => { if (v && v.startsWith('r:') && recById(v.slice(2))) { addToCart(v.slice(2), 1); n++; } }));
     if (!n) { toast('No hay recetas en el menú de esta semana'); return; } save(); toast(n+(n===1?' receta añadida':' recetas añadidas')+' a la cesta'); },
-  sharerec: v => { const r = recById(v); if (!r) return; const link = appLink()+'#r='+recipeCode(r);
-    shareText(r.title, r.title+'\n\nIngredientes:\n'+r.ing.map(g=>'- '+ingTxt(g.q, g.u, g.name)).join('\n')+'\n\nGuárdala en gymSis:\n'+link); },
   receive: () => renderReceive(),
-  rcvsave: () => { const t = $('#rcvtxt').value.trim(); const m = t.match(/#r=([A-Za-z0-9_-]+)/) || t.match(/^([A-Za-z0-9_-]{20,})$/);
-    if (!m) { $('#rcverr').textContent = 'No encuentro ninguna receta en ese texto'; return; }
-    try { const r = decodeRecipe(m[1]); S.recipes.push(r); save(); closeSheet(); location.hash = '#receta/'+r.id; toast('Receta guardada'); } catch(e) { $('#rcverr').textContent = 'El enlace no es válido'; } },
   importrec: () => { const r = UI.importing; if (!r) return; S.recipes.push(r); save(); UI.importing = null; toast('Receta guardada');
     location.hash = S.profile ? '#receta/'+r.id : '#inicio'; },
   copylink: () => { try { navigator.clipboard.writeText(location.href).then(()=>toast('Enlace copiado'), ()=>toast('No se pudo copiar')); } catch(e) { toast('No se pudo copiar'); } }
+});
+
+/* ---------- PDF de recetas (generador propio, funciona sin internet) ---------- */
+class MiniPDF {
+  constructor(){ this.W = 595.28; this.H = 841.89; this.pages = []; this.images = []; this.info = {}; this.addPage();
+    this.ctx = document.createElement('canvas').getContext('2d'); }
+  addPage(){ this.cur = {ops:[], imgs:new Set()}; this.pages.push(this.cur); }
+  pt(v){ return v * 72 / 25.4; }
+  X(x){ return this.pt(x).toFixed(2); }
+  Y(y){ return (this.H - this.pt(y)).toFixed(2); }
+  fill(c){ this.cur.ops.push((c[0]/255).toFixed(3)+' '+(c[1]/255).toFixed(3)+' '+(c[2]/255).toFixed(3)+' rg'); }
+  stroke(c){ this.cur.ops.push((c[0]/255).toFixed(3)+' '+(c[1]/255).toFixed(3)+' '+(c[2]/255).toFixed(3)+' RG'); }
+  rect(x, y, w, h, c){ this.fill(c); this.cur.ops.push(this.X(x)+' '+this.Y(y+h)+' '+this.pt(w).toFixed(2)+' '+this.pt(h).toFixed(2)+' re f'); }
+  line(x1, y1, x2, y2, c, wd){ this.stroke(c); this.cur.ops.push((wd||0.5)+' w '+this.X(x1)+' '+this.Y(y1)+' m '+this.X(x2)+' '+this.Y(y2)+' l S'); }
+  circle(cx, cy, r, c){
+    const k = 0.5523 * r, X = v=>this.X(v), Y = v=>this.Y(v);
+    this.fill(c);
+    this.cur.ops.push(X(cx+r)+' '+Y(cy)+' m '+
+      X(cx+r)+' '+Y(cy-k)+' '+X(cx+k)+' '+Y(cy-r)+' '+X(cx)+' '+Y(cy-r)+' c '+
+      X(cx-k)+' '+Y(cy-r)+' '+X(cx-r)+' '+Y(cy-k)+' '+X(cx-r)+' '+Y(cy)+' c '+
+      X(cx-r)+' '+Y(cy+k)+' '+X(cx-k)+' '+Y(cy+r)+' '+X(cx)+' '+Y(cy+r)+' c '+
+      X(cx+k)+' '+Y(cy+r)+' '+X(cx+r)+' '+Y(cy+k)+' '+X(cx+r)+' '+Y(cy)+' c f');
+  }
+  clean(s){ return String(s==null?'':s).replace(/⅓/g,'1/3').replace(/⅔/g,'2/3').replace(/[−–—]/g,'-').replace(/[“”«»]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/→/g,'>').replace(/\s+/g,' ').replace(/[^\x20-\x7E\xA0-\xFF]/g,''); }
+  width(s, size, bold){ this.ctx.font = (bold?'bold ':'')+'100px Helvetica, Arial, sans-serif'; return this.ctx.measureText(s).width / 100 * size * 25.4 / 72; }
+  split(s, size, bold, maxW){
+    const words = this.clean(s).split(' '), lines = []; let cur = '';
+    words.forEach(w => { const t = cur ? cur+' '+w : w; if (this.width(t, size, bold) <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } });
+    if (cur) lines.push(cur); return lines;
+  }
+  text(s, x, y, size, opt){
+    opt = opt || {}; s = this.clean(s);
+    if (opt.align==='right') x -= this.width(s, size, opt.bold); else if (opt.align==='center') x -= this.width(s, size, opt.bold)/2;
+    if (opt.color) this.fill(opt.color);
+    const e = s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+    this.cur.ops.push('BT /'+(opt.bold?'F2':'F1')+' '+size+' Tf '+this.X(x)+' '+this.Y(y)+' Td ('+e+') Tj ET');
+    return this.width(s, size, opt.bold);
+  }
+  image(canvas, x, y, w, h, q){
+    const d = canvas.toDataURL('image/jpeg', q||0.85).split(',')[1], bin = atob(d), bytes = new Uint8Array(bin.length);
+    for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    const name = 'Im'+(this.images.length+1);
+    this.images.push({name, w:canvas.width, h:canvas.height, bytes}); this.cur.imgs.add(name);
+    this.cur.ops.push('q '+this.pt(w).toFixed(2)+' 0 0 '+this.pt(h).toFixed(2)+' '+this.X(x)+' '+this.Y(y+h)+' cm /'+name+' Do Q');
+  }
+  output(){
+    const enc = s => { const a = new Uint8Array(s.length); for (let i=0;i<s.length;i++) a[i] = s.charCodeAt(i) & 255; return a; };
+    const chunks = [], offs = []; let len = 0;
+    const push = a => { if (typeof a==='string') a = enc(a); chunks.push(a); len += a.length; };
+    const pstr = s => '(' + this.clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)') + ')';
+    const obj = (id, parts) => { offs[id] = len; push(id+' 0 obj\n'); parts.forEach(push); push('\nendobj\n'); };
+    const nImg = this.images.length, firstImg = 6, firstPage = firstImg + nImg;
+    const imgId = {}; this.images.forEach((im,i)=> imgId[im.name] = firstImg+i);
+    const pageIds = this.pages.map((p,i)=> firstPage + i*2);
+    const total = firstPage + this.pages.length*2 - 1;
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
+    obj(2, ['<< /Type /Pages /Kids ['+pageIds.map(i=>i+' 0 R').join(' ')+'] /Count '+this.pages.length+' >>']);
+    obj(3, ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']);
+    obj(4, ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']);
+    obj(5, ['<< /Title '+pstr(this.info.title||'')+' /Creator (gymSis) /Producer (gymSis) /Subject '+pstr(this.info.subject||'')+' /Keywords ('+(this.info.keywords||'')+') >>']);
+    this.images.forEach((im,i) => obj(firstImg+i, ['<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.bytes.length+' >>\nstream\n', im.bytes, '\nendstream']));
+    this.pages.forEach((p,i) => {
+      const xo = [...p.imgs].map(n=>'/'+n+' '+imgId[n]+' 0 R').join(' ');
+      obj(pageIds[i], ['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+this.W+' '+this.H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>'+(xo?' /XObject << '+xo+' >>':'')+' >> /Contents '+(pageIds[i]+1)+' 0 R >>']);
+      const content = p.ops.join('\n');
+      obj(pageIds[i]+1, ['<< /Length '+enc(content).length+' >>\nstream\n', content, '\nendstream']);
+    });
+    const xref = len;
+    let x = 'xref\n0 '+(total+1)+'\n0000000000 65535 f \n';
+    for (let i=1;i<=total;i++) x += String(offs[i]).padStart(10,'0')+' 00000 n \n';
+    push(x + 'trailer\n<< /Size '+(total+1)+' /Root 1 0 R /Info 5 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+    return new Blob(chunks, {type:'application/pdf'});
+  }
+}
+function loadImg(src){ return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('No se pudo cargar la imagen')); im.src = src; }); }
+async function coverCanvas(src, w, h, bg){
+  const im = await loadImg(src), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0,0,w,h); }
+  const k = Math.max(w/im.width, h/im.height), dw = im.width*k, dh = im.height*k;
+  x.drawImage(im, (w-dw)/2, (h-dh)/2, dw, dh); return c;
+}
+async function logoCanvas(bg){
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="-50 -50 100 100"><defs><clipPath id="c"><circle r="46.5"/></clipPath></defs><g transform="rotate(20)" clip-path="url(#c)"><circle r="50" fill="#F6D3BA"/><path d="M60 -12 L60 -60 L-60 -60 L-60 -12 L-50 -12 A25 25 0 0 0 0 -12 A25 25 0 0 1 50 -12 Z" fill="#F2D86A"/><path d="M-50 -12 A25 25 0 0 0 0 -12 A25 25 0 0 1 50 -12" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g></svg>';
+  return coverCanvas('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg), 200, 200, bg);
+}
+function recipeData(r){ return {t:r.title, c:r.cat, m:r.mins, s:r.serv, i:r.ing.map(g=>[g.q,g.u,g.name]), p:r.steps, g:r.tags, n:r.notes, ph:PHOTOS[r.id]||null}; }
+async function recipePDF(r){
+  const AZ = [46,74,122], AM = [242,216,106], GR = [238,241,246], M = 16, W = 210, CW = W - 2*M;
+  const doc = new MiniPDF();
+  doc.info = {title:r.title, subject:'Receta de gymSis', keywords:'GYMSIS1:'+b64e(JSON.stringify(recipeData(r)))};
+  // cabecera
+  doc.rect(0, 0, W, 24, AZ);
+  try { doc.image(await logoCanvas('#2E4A7A'), M, 4, 16, 16, 0.92); } catch(e){}
+  let wx = M + 20;
+  wx += doc.text('gym', wx, 15.5, 20, {bold:true, color:[255,255,255]});
+  wx += doc.text('S', wx, 15.5, 20, {bold:true, color:AM});
+  doc.text('is', wx, 15.5, 20, {bold:true, color:[255,255,255]});
+  doc.text('RECETA', W-M, 15, 10, {bold:true, color:AM, align:'right'});
+  let y = 38;
+  const tl = doc.split(r.title, 24, true, CW);
+  tl.forEach(l => { doc.text(l, M, y, 24, {bold:true, color:AZ}); y += 9.5; });
+  const cat = (CATS[r.cat]||CATS.comida).l;
+  doc.text(cat + (r.mins?'  ·  '+r.mins+' min':'') + '  ·  ' + r.serv + (r.serv===1?' ración':' raciones') + ((r.tags||[]).length?'  ·  '+r.tags.join(', '):''), M, y, 11, {color:AZ});
+  y += 7;
+  if (PHOTOS[r.id]) {
+    try { const ph = await coverCanvas(PHOTOS[r.id], 1400, 700); doc.image(ph, M, y, CW, CW/2, 0.85); y += CW/2 + 9; } catch(e){ y += 4; }
+  } else y += 4;
+  const ensure = h => { if (y + h > 278) { doc.addPage(); y = 22; } };
+  // ingredientes en dos columnas
+  ensure(20);
+  doc.text('Ingredientes', M, y, 15, {bold:true, color:AZ}); y += 3;
+  doc.line(M, y, W-M, y, AM, 1.2); y += 7;
+  const items = r.ing.map(g => ingTxt(g.q, g.u, g.name)), half = Math.ceil(items.length/2), colW = CW/2 - 6;
+  const col = (list, x) => { let yy = y; list.forEach(t => { const ls = doc.split(t, 11, false, colW - 6); doc.circle(x+1.6, yy-1.3, 1.3, AM); ls.forEach(l => { doc.text(l, x+6, yy, 11, {color:AZ}); yy += 5.2; }); yy += 1.6; }); return yy; };
+  ensure(half*7);
+  y = Math.max(col(items.slice(0,half), M), col(items.slice(half), M + CW/2 + 2)) + 5;
+  // preparación
+  if (r.steps && r.steps.length) {
+    ensure(20);
+    doc.text('Preparación', M, y, 15, {bold:true, color:AZ}); y += 3;
+    doc.line(M, y, W-M, y, AM, 1.2); y += 8;
+    r.steps.forEach((s, i) => {
+      const ls = doc.split(s, 11, false, CW - 12); ensure(ls.length*5.4 + 4);
+      doc.circle(M+3.2, y-1.4, 3.4, AM); doc.text(String(i+1), M+3.2, y, 10, {bold:true, color:AZ, align:'center'});
+      ls.forEach(l => { doc.text(l, M+11, y, 11, {color:AZ}); y += 5.4; }); y += 3;
+    });
+  }
+  if (r.notes) {
+    const ls = doc.split(r.notes, 10.5, false, CW - 10); ensure(ls.length*5 + 14);
+    y += 2; doc.rect(M, y-5, CW, ls.length*5 + 8, GR);
+    ls.forEach(l => { doc.text(l, M+5, y+1, 10.5, {color:AZ}); y += 5; }); y += 8;
+  }
+  // pie en todas las páginas
+  doc.pages.forEach((p, i) => { doc.cur = p;
+    doc.line(M, 284, W-M, 284, GR, 0.8);
+    doc.text('Hecha con gymSis', M, 290, 9, {bold:true, color:AZ});
+    doc.text('¿Tienes gymSis? Recetas > Recibir receta > elige este PDF y se guarda con su foto.', W-M, 290, 8.5, {color:AZ, align:'right'});
+  });
+  return doc.output();
+}
+function fileName(t){ return (String(t).normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim().slice(0,60) || 'Receta') + '.pdf'; }
+
+/* ---------- Recibir receta desde un PDF ---------- */
+function decodeObj(o){
+  if (!o || !o.t || !Array.isArray(o.i)) throw new Error('Receta no válida');
+  return {id:uid(), title:String(o.t), cat:CATS[o.c]?o.c:'comida', mins:Number(o.m)||0, serv:Number(o.s)||1, ing:o.i.map(x=>({q:String(x[0]||''), u:UNITS.includes(x[1])?x[1]:'', name:String(x[2]||'')})).filter(g=>g.name),
+    steps:(o.p||[]).map(String), tags:(o.g||[]).map(String), notes:String(o.n||''), fav:false, created:Date.now()};
+}
+function readRecipeFile(file){
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      const m = String(rd.result).match(/GYMSIS1:([A-Za-z0-9_-]+)/);
+      if (!m) return rej(new Error('Este PDF no es una receta de gymSis'));
+      try { const o = JSON.parse(b64d(m[1])); res({r:decodeObj(o), ph:(typeof o.ph==='string' && o.ph.startsWith('data:image/')) ? o.ph : null}); }
+      catch(e) { rej(new Error('No se pudo leer la receta')); }
+    };
+    rd.onerror = () => rej(new Error('No se pudo leer el archivo'));
+    rd.readAsText(file, 'ISO-8859-1');
+  });
+}
+async function importRecipeFile(file){
+  const {r, ph} = await readRecipeFile(file);
+  S.recipes.push(r);
+  if (ph) { PHOTOS[r.id] = ph; try { await DB.set(r.id, ph); } catch(e){} }
+  save(); return r;
+}
+$('#pdfin').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  importRecipeFile(f).then(r => { closeSheet(); location.hash = '#receta/'+r.id; toast('Receta guardada'); })
+    .catch(err => { const el = $('#rcverr'); if (el) el.textContent = err.message; else toast(err.message); });
+});
+async function receiveShared(){
+  try {
+    const c = await caches.open('gymsis-share'); const resp = await c.match('./shared-file');
+    if (!resp) { location.hash = '#recetas'; return; }
+    const blob = await resp.blob(); await c.delete('./shared-file');
+    const r = await importRecipeFile(new File([blob], 'receta.pdf', {type:'application/pdf'}));
+    location.hash = '#receta/'+r.id; toast('Receta guardada');
+  } catch(e) { toast(e.message || 'No se pudo recibir la receta'); location.hash = '#recetas'; }
+}
+let pdfReady = null;
+function renderShareSheet(r, state){
+  let h = '<div class="top"><div class="ttl" style="font-size:19px"><i class="ti ti-file-type-pdf"></i>Compartir receta</div><button class="ib" data-a="close" aria-label="Cerrar"><i class="ti ti-x"></i></button></div>';
+  if (state==='busy') h += '<div class="empty" style="padding:30px 0">Preparando el PDF…</div>';
+  else if (state==='err') h += '<div class="err">No se pudo crear el PDF. Prueba otra vez.</div>';
+  else h += '<p style="margin-top:0"><b style="font-weight:800">'+esc(r.title)+'</b> está lista en PDF (A4), con su foto.</p><p class="muted">Quien tenga gymSis podrá guardarla en su app desde Recetas → Recibir receta.</p>'+
+    '<button class="btn pri full" style="margin-top:8px" data-a="pdfsend"><i class="ti ti-share"></i>Enviar PDF</button><button class="btn full" style="margin-top:8px" data-a="pdfsave"><i class="ti ti-download"></i>Guardar en el móvil</button>';
+  openSheet(h);
+}
+function downloadBlob(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+Object.assign(A, {
+  sharerec: v => { const r = recById(v); if (!r) return; pdfReady = null; renderShareSheet(r, 'busy');
+    recipePDF(r).then(blob => { pdfReady = {blob, name:fileName(r.title), title:r.title}; renderShareSheet(r, 'ok'); }).catch(() => renderShareSheet(r, 'err')); },
+  pdfsend: () => { if (!pdfReady) return; const file = new File([pdfReady.blob], pdfReady.name, {type:'application/pdf'});
+    if (navigator.canShare && navigator.canShare({files:[file]})) navigator.share({files:[file], title:pdfReady.title}).catch(()=>{});
+    else { downloadBlob(pdfReady.blob, pdfReady.name); toast('PDF descargado. Envíalo desde tus archivos'); } },
+  pdfsave: () => { if (pdfReady) { downloadBlob(pdfReady.blob, pdfReady.name); toast('PDF guardado en Descargas'); } },
+  pickpdf: () => $('#pdfin').click()
 });
 
 /* ---------- Arranque ---------- */
