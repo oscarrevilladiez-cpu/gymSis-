@@ -1,5 +1,5 @@
 // gymSis · service worker (permite usar la app sin conexión)
-const CACHE = 'gymsis-1.0';
+const CACHE = 'gymsis-1.1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
