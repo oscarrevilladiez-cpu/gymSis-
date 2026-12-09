@@ -138,6 +138,16 @@ button.dot{padding:0;color:var(--az)}
 .sw.on::after{left:21px}
 .foot{text-align:center;font-size:11px;opacity:.6;margin-top:24px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tk{cursor:pointer}
+.tk .tw{border:1.5px solid var(--bo);border-bottom:0;border-radius:14px 14px 0 0;overflow:hidden;background:#fff}
+.tk .im{height:104px;display:flex;align-items:center;justify-content:center;position:relative;background-size:cover;background-position:center}
+.tk .im>i{font-size:38px;color:#fff}
+.tk .hr{position:absolute;top:8px;right:8px;background:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#D4537E;font-size:15px}
+.tk .no{background:#D64545;color:#fff;font-family:'Courier New',monospace;font-weight:700;font-size:11px;padding:3px 9px;letter-spacing:.5px}
+.tk .tx{padding:7px 9px 3px}
+.tk .tt{font-weight:800;font-size:14px;line-height:1.25}
+.tk .mt{font-family:'Courier New',monospace;font-size:10.5px;margin-top:3px;font-weight:700}
+.tk .zz{height:9px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9'%3E%3Cpath d='M-1 0 L6 8 L13 0' fill='white' stroke='%23E6EAF2' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left top}
 .rc{border-radius:16px;border:1.5px solid var(--bo);overflow:hidden;cursor:pointer;background:#fff}
 .rc .im{height:112px;display:flex;align-items:center;justify-content:center;position:relative;background-size:cover;background-position:center}
 .rc .im>i{font-size:38px;color:#fff}
@@ -200,7 +210,7 @@ button.dot{padding:0;color:var(--az)}
 const CFG = {
   GOOGLE_CLIENT_ID: '684949292227-1e1nj3q5lepgh68rqin09b0nko9dk9vr.apps.googleusercontent.com'
 };
-const VERSION = '1.2';
+const VERSION = '1.3';
 const KEY = 'gymsis-datos';
 
 /* ---------- Frases del día ---------- */
@@ -266,14 +276,14 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2200); }
 
 /* ---------- Datos ---------- */
-const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, menuCopy:null, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
+const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, menuCopy:null, logros:{}, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
 S = Object.assign(DEF(), S || {});
 S.drive = Object.assign(DEF().drive, S.drive || {});
 
 function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('No queda espacio para guardar'); } }
-function save(){ saveLocal(); scheduleBackup(); }
+function save(){ saveLocal(); scheduleBackup(); clearTimeout(save._l); save._l = setTimeout(()=>{ try { checkLogros(); } catch(e){} }, 500); }
 
 const UI = {entView:'semana', month:null, sel:null, chart:null, rq:'', rf:'todas', dserv:{}, mweek:null};
 let RF = null;  // receta en edición
@@ -345,7 +355,7 @@ function render(keepScroll){
     app.innerHTML = name==='entreno' ? viewEntreno() : name==='perfil' ? viewPerfil() :
       name==='recetas' ? viewRecetas() : name==='receta' ? viewReceta(arg) : name==='editreceta' ? viewEditReceta(arg) :
       name==='batido' ? viewBatido() : name==='cesta' ? viewCesta() : name==='menu' ? viewMenu() :
-      name==='compartido' ? '<div class="empty" style="padding-top:60px">Recibiendo la receta…</div>' : viewInicio();
+      name==='logros' ? viewLogros() : name==='compartido' ? '<div class="empty" style="padding-top:60px">Recibiendo la receta…</div>' : viewInicio();
     if (name==='compartido') receiveShared();
   }
   if (keepScroll) window.scrollTo(0,y);
@@ -433,6 +443,7 @@ function viewInicio(){
   h += '<div class="acc"><button data-a="go" data-v="entreno"><i class="ti ti-run"></i>Entreno</button>'+
     '<button data-a="go" data-v="recetas"><i class="ti ti-blender"></i>Recetas</button>'+
     '<button data-a="soon" data-v="El Estudio llega en la fase 3"><span class="soon">pronto</span><i class="ti ti-camera"></i>Estudio</button></div>';
+  h += logrosCard();
   return h;
 }
 function ring(label, val, max, sub){
@@ -808,11 +819,11 @@ function scheduleBackup(){
 }
 
 /* ---------- Exportar / importar ---------- */
-function exportData(){ return {app:'gymSis', version:VERSION, date:new Date().toISOString(), profile:S.profile, acts:S.acts, weights:S.weights, phrases:S.phrases, recipes:S.recipes, seeded:S.seeded, cart:S.cart, menu:S.menu, photos:PHOTOS}; }
+function exportData(){ return {app:'gymSis', version:VERSION, date:new Date().toISOString(), profile:S.profile, acts:S.acts, weights:S.weights, phrases:S.phrases, recipes:S.recipes, seeded:S.seeded, cart:S.cart, menu:S.menu, logros:S.logros, seedMarked:S.seedMarked, photos:PHOTOS}; }
 function importData(d){
   if (!d || !d.profile || !Array.isArray(d.acts)) throw new Error('El archivo no es una copia de gymSis');
   S.profile = d.profile; S.acts = d.acts; S.weights = d.weights || []; S.phrases = d.phrases || [];
-  S.recipes = d.recipes || []; S.seeded = !!d.seeded || S.recipes.length>0; S.cart = d.cart || {items:[], extra:[], checked:{}}; S.menu = d.menu || {};
+  S.recipes = d.recipes || []; S.seeded = !!d.seeded || S.recipes.length>0; S.cart = d.cart || {items:[], extra:[], checked:{}}; S.menu = d.menu || {}; S.logros = d.logros || {}; S.seedMarked = !!d.seedMarked;
   if (d.photos) { PHOTOS = d.photos; DB.clear().then(()=>Promise.all(Object.keys(PHOTOS).map(k=>DB.set(k, PHOTOS[k])))).catch(()=>{}); }
   saveLocal(); updateExList();
 }
@@ -928,6 +939,102 @@ document.addEventListener('click', e => {
   fn(el.dataset.v, el);
 });
 
+/* ---------- Iconos neoyorquinos ---------- */
+function icoVaso(w, white){
+  if (white) return '<svg width="'+w+'" height="'+Math.round(w*1.15)+'" viewBox="0 0 40 46" aria-hidden="true"><path d="M9 14 L31 14 L27 44 L13 44 Z" fill="#fff"/><ellipse cx="20" cy="13" rx="10" ry="4" fill="#fff"/><rect x="21" y="0" width="4" height="16" rx="2" fill="#fff" transform="rotate(14 23 8)"/></svg>';
+  return '<svg width="'+w+'" height="'+Math.round(w*1.1)+'" viewBox="0 0 40 44" aria-hidden="true"><rect x="21" y="1" width="4" height="20" rx="2" fill="#fff" transform="rotate(14 23 11)"/><g fill="#D64545" transform="rotate(14 23 11)"><rect x="21" y="3" width="4" height="3"/><rect x="21" y="9" width="4" height="3"/><rect x="21" y="15" width="4" height="3"/></g><path d="M9 14 L31 14 L27 42 L13 42 Z" fill="#F4A6B8"/><path d="M9 14 L31 14 L30.5 18 L9.5 18 Z" fill="#FDF1F4"/><ellipse cx="20" cy="13" rx="10" ry="4" fill="#FDF1F4"/><circle cx="20" cy="9" r="2.6" fill="#D64545"/></svg>';
+}
+function icoBolsa(w, n){
+  return '<svg width="'+w+'" height="'+w+'" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 11 L30 11 L32 38 L6 38 Z" fill="#C49A6C"/><path d="M8 11 L30 11 L29.6 15 L8.4 15 Z" fill="#B0865A"/><path d="M10 11 L13 5 L16 11 Z M22 11 L25 5 L28 11 Z" fill="#B0865A"/><path d="M13 11 Q14 3 18 2 Q16 7 16 11 Z" fill="#3E7B4F"/><circle cx="23" cy="9" r="3.4" fill="#D64545"/><rect x="11" y="21" width="16" height="10" rx="2" fill="#fff"/>'+
+    (n ? '<circle cx="32" cy="9" r="8" fill="#F2D86A"/><text x="32" y="12.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="10" fill="#2E4A7A">'+(n>99?'99':n)+'</text>' : '')+'</svg>';
+}
+
+/* ---------- Logros ---------- */
+const SEED_TITLES = ['Batido rosa de fresa y avena','Batido verde post-entreno','Batido de cacao y cacahuete','Bowl de yogur y mango','Ensalada de quinoa y feta','Tortilla de claras con espinacas'];
+const isSeed = r => !!r.seed;
+function maxStreak(){
+  const ds = [...new Set(S.acts.map(a=>a.date))].sort(); let best = 0, run = 0, prev = null;
+  ds.forEach(d => { run = (prev && addD(prev,1)===d) ? run+1 : 1; best = Math.max(best, run); prev = d; });
+  return best;
+}
+const sumKm = types => S.acts.filter(a=>types.includes(a.type)).reduce((s,a)=>s+actKm(a),0);
+const ownRecipes = () => S.recipes.filter(r=>!isSeed(r));
+function goalDone(){
+  const p = S.profile; if (!p) return false; const g = p.goal;
+  if (g.type==='carrera') return S.acts.some(a=>a.type==='carrera' && a.km >= num(g.dist)*0.97 && (!g.date || a.date >= addD(g.date,-1)));
+  if (g.type==='peso') { const lw = lastWeight(); return !!lw && num(g.targetW)>0 && lw.kg <= num(g.targetW); }
+  const days = num(g.days)||3; const byWeek = {}; S.acts.forEach(a => { const m = monday(a.date); (byWeek[m] = byWeek[m] || new Set()).add(a.date); });
+  return Object.values(byWeek).some(s => s.size >= days);
+}
+const LOGROS = [
+  {id:'primer',   t:['PRIMER','PASO'],         d:'Registra tu primera actividad', p:()=>[S.acts.length,1,'actividad']},
+  {id:'cinco',    t:['CINCO','MANZANAS'],      d:'5 días seguidos entrenando',    p:()=>[maxStreak(),5,'días']},
+  {id:'rasca',    t:['RASCA-','CIELOS'],       d:'30 días seguidos entrenando',   p:()=>[maxStreak(),30,'días']},
+  {id:'queens',   t:['CRUZANDO','QUEENS'],     d:'50 km corridos en total',       p:()=>[sumKm(['carrera']),50,'km']},
+  {id:'manhattan',t:['VUELTA A','MANHATTAN'],  d:'100 km sumando todo',           p:()=>[sumKm(['carrera','bici','piscina']),100,'km']},
+  {id:'bronx',    t:['FUERZA','DEL BRONX'],    d:'10 sesiones de gimnasio o pesas', p:()=>[S.acts.filter(a=>a.type==='gimnasio'||a.type==='pesas').length,10,'sesiones']},
+  {id:'coney',    t:['OLAS DE','CONEY ISLAND'],d:'10 km nadados',                 p:()=>[sumKm(['piscina']),10,'km']},
+  {id:'batidos',  t:['BARRA DE','BATIDOS'],    d:'Crea 10 batidos',               p:()=>[ownRecipes().filter(r=>r.cat==='batido').length,10,'batidos']},
+  {id:'chef',     t:['CHEF DEL','DINER'],      d:'Crea 10 recetas',               p:()=>[ownRecipes().length,10,'recetas']},
+  {id:'meta',     t:['META EN','BROOKLYN'],    d:'Cumple tu objetivo',            p:()=>[goalDone()?1:0,1,'']}
+];
+function sticker(id, size, off){
+  const L = LOGROS.find(x=>x.id===id); const [a,b] = L.t;
+  const T = (y, s, c, txt) => '<text y="'+y+'" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="'+s+'" fill="'+c+'">'+txt+'</text>';
+  let g = '';
+  switch(id){
+    case 'primer': g = '<g transform="rotate(-6)"><circle r="42" fill="#2E4A7A"/><circle r="36" fill="none" stroke="#F2D86A" stroke-width="2" stroke-dasharray="4 3"/>'+T(-2,12,'#fff',a)+T(14,12,'#F2D86A',b)+'</g>'; break;
+    case 'cinco': g = '<g transform="rotate(5)"><rect x="-46" y="-30" width="92" height="60" rx="12" fill="#F2D86A"/>'+T(-3,12,'#2E4A7A',a)+T(13,11,'#B5523B',b)+'</g>'; break;
+    case 'rasca': g = '<g transform="rotate(-4)"><polygon points="-14,-40 14,-40 14,-28 28,-28 28,44 -28,44 -28,-28 -14,-28" fill="#2E4A7A"/><rect x="-3" y="-50" width="6" height="12" fill="#2E4A7A"/>'+T(6,10,'#F2D86A',a)+T(19,10,'#F2D86A',b)+'</g>'; break;
+    case 'queens': g = '<g transform="rotate(6)"><rect x="-46" y="-30" width="92" height="60" rx="12" fill="#B5523B"/>'+T(-3,10,'#fff',a)+T(14,13,'#F3E9D7',b)+'</g>'; break;
+    case 'manhattan': g = '<g transform="rotate(-5)"><polygon points="0,-46 12,-15 46,-15 20,6 29,40 0,20 -29,40 -20,6 -46,-15 -12,-15" fill="#F2D86A"/>'+T(3,8.5,'#2E4A7A',a)+T(14,8,'#2E4A7A',b)+'</g>'; break;
+    case 'bronx': g = '<g transform="rotate(4)"><circle r="42" fill="#1E1E1E"/><circle r="36" fill="none" stroke="#B5523B" stroke-width="3"/>'+T(-2,11,'#fff',a)+T(13,10,'#F2D86A',b)+'</g>'; break;
+    case 'coney': g = '<g transform="rotate(-6)"><rect x="-47" y="-30" width="94" height="60" rx="30" fill="#8FBDE8"/><path d="M-40 18 Q-30 10 -20 18 T0 18 T20 18 T40 18" fill="none" stroke="#fff" stroke-width="3"/>'+T(-7,9.5,'#173a5c',a)+T(6,8.5,'#173a5c',b)+'</g>'; break;
+    case 'batidos': g = '<g transform="rotate(5)"><circle r="42" fill="#F4A6B8"/><circle r="36" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>'+T(-2,11,'#6b2238',a)+T(13,11,'#D64545',b)+'</g>'; break;
+    case 'chef': g = '<g transform="rotate(-4)"><rect x="-46" y="-30" width="92" height="60" rx="10" fill="#9ED9C7"/><path d="M-46 -20 Q-46 -30 -36 -30 L36 -30 Q46 -30 46 -20 L46 -16 L-46 -16 Z" fill="#D64545"/>'+T(5,10,'#1d4d40',a)+T(19,12,'#1d4d40',b)+'</g>'; break;
+    case 'meta': g = '<g transform="rotate(6)"><circle r="44" fill="#F2D86A"/><circle r="37" fill="#2E4A7A"/>'+T(-2,11,'#fff',a)+T(13,11,'#F2D86A',b)+'</g>'; break;
+  }
+  return '<svg width="'+size+'" height="'+size+'" viewBox="-50 -50 100 100" role="img" aria-label="'+L.t.join(' ').replace('- ','')+'"'+(off?' style="filter:grayscale(1);opacity:.3"':'')+'>'+g+'</svg>';
+}
+function checkLogros(){
+  if (!S.profile) return;
+  S.logros = S.logros || {};
+  const nuevos = LOGROS.filter(L => !S.logros[L.id] && (()=>{ const [v,m] = L.p(); return v >= m; })());
+  if (!nuevos.length) return;
+  nuevos.forEach(L => S.logros[L.id] = today());
+  saveLocal(); scheduleBackup();
+  if (!$('#sheet').classList.contains('hidden')) { setTimeout(checkPopup, 1200); pendingLogros = nuevos.map(L=>L.id); return; }
+  showLogros(nuevos.map(L=>L.id));
+}
+let pendingLogros = null;
+function checkPopup(){ if (!pendingLogros) return; if (!$('#sheet').classList.contains('hidden')) { setTimeout(checkPopup, 1200); return; } const p = pendingLogros; pendingLogros = null; showLogros(p); }
+function showLogros(ids){
+  openSheet('<div style="text-align:center;padding:10px 0 4px"><div class="tag" style="color:var(--amo);font-size:14px">'+(ids.length>1?'¡Nuevos logros!':'¡Nuevo logro!')+'</div>'+
+    '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0">'+ids.map(id=>sticker(id, ids.length>1?120:190)).join('')+'</div>'+
+    ids.map(id=>'<div style="font-weight:800;font-size:15px">'+LOGROS.find(x=>x.id===id).d+'</div>').join('')+
+    '<button class="btn pri full" style="margin-top:16px" data-a="close">¡Genial!</button><button class="lnk" style="margin-top:6px" data-a="go" data-v="logros">Ver todos mis logros</button></div>');
+  vib([80,60,120]);
+  if (route()==='inicio') render(true);
+}
+function viewLogros(){
+  S.logros = S.logros || {};
+  const n = LOGROS.filter(L=>S.logros[L.id]).length;
+  let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="inicio" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Mis logros</div></div>';
+  h += '<p class="muted" style="margin-top:0">'+n+' de '+LOGROS.length+' conseguidos</p><div class="grid2">';
+  h += LOGROS.map(L => { const got = S.logros[L.id]; const [v,m,u] = L.p();
+    const prog = got ? 'Conseguido el '+pd(got).getDate()+' de '+MESES[pd(got).getMonth()] : (u ? nf(Math.min(v,m), u==='km'?1:0)+' de '+m+' '+u : 'Pendiente');
+    return '<div class="card" style="margin:0;text-align:center;padding:10px">'+sticker(L.id, 110, !got)+'<div style="font-weight:800;font-size:13px;margin-top:4px">'+L.d+'</div><div class="muted">'+prog+'</div>'+
+      (!got && u ? '<div class="prog" style="background:var(--gr);margin-top:6px"><div style="width:'+Math.min(100, v/m*100)+'%"></div></div>' : '')+'</div>'; }).join('');
+  return h + '</div>';
+}
+function logrosCard(){
+  S.logros = S.logros || {};
+  const got = LOGROS.filter(L=>S.logros[L.id]);
+  return '<div class="card" style="cursor:pointer" data-a="go" data-v="logros"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-weight:800">Mis logros</b><span class="muted">'+got.length+' de '+LOGROS.length+' <i class="ti ti-chevron-right"></i></span></div>'+
+    '<div style="display:flex;gap:2px;margin-top:6px;overflow:hidden">'+(got.length ? got.slice(-5).reverse().map(L=>sticker(L.id, 58)).join('') : LOGROS.slice(0,5).map(L=>sticker(L.id, 58, true)).join(''))+'</div>'+
+    (got.length ? '' : '<div class="muted" style="margin-top:4px">Entrena y cocina para ganar pegatinas.</div>')+'</div>';
+}
+
 /* =====================================================
    RECETAS · fase 2
    ===================================================== */
@@ -995,7 +1102,7 @@ function scaledQ(q, ratio){ const v = parseQty(q); if (v>0) return niceNum(v*rat
 
 function seedRecipes(){
   if (S.seeded) return;
-  const mk = (title, cat, mins, serv, ing, steps, tags) => ({id:uid(), title, cat, mins, serv, ing:ing.map(([q,u,name])=>({q,u,name})), steps, tags:tags||[], notes:'', fav:false, created:Date.now()});
+  const mk = (title, cat, mins, serv, ing, steps, tags) => ({id:uid(), title, cat, mins, serv, ing:ing.map(([q,u,name])=>({q,u,name})), steps, tags:tags||[], notes:'', fav:false, created:Date.now(), seed:true});
   S.recipes.push(
     mk('Batido rosa de fresa y avena','batido',5,1,[['150','g','fresas'],['1','ud','plátano'],['30','g','copos de avena'],['200','ml','bebida de avena'],['1','cdta','miel']],
       ['Lava las fresas y quítales el rabito.','Pon todo en la batidora y bate un minuto, hasta que quede cremoso.','Si lo quieres más frío, añade un par de cubitos de hielo.'],['desayuno','rápido']),
@@ -1014,7 +1121,7 @@ function seedRecipes(){
 }
 const recById = id => S.recipes.find(r=>r.id===id);
 function photoStyle(id, cat){ const p = PHOTOS[id]; return p ? "background-image:url('"+p+"')" : 'background-color:'+(CATS[cat]||CATS.comida).c; }
-function photoIcon(id, cat){ return PHOTOS[id] ? '' : '<i class="ti ti-'+(CATS[cat]||CATS.comida).i+'"></i>'; }
+function photoIcon(id, cat){ return PHOTOS[id] ? '' : (cat==='batido' ? icoVaso(34, true) : '<i class="ti ti-'+(CATS[cat]||CATS.comida).i+'"></i>'); }
 function cartCount(){ return S.cart.items.length + S.cart.extra.length; }
 
 /* ---------- Lista de recetas ---------- */
@@ -1024,18 +1131,20 @@ function recipeGrid(){
   if (q) list = list.filter(r => norm(r.title+' '+(r.tags||[]).join(' ')+' '+r.ing.map(g=>g.name).join(' ')).includes(q));
   list.sort((a,b)=> (b.created||0)-(a.created||0));
   if (!list.length) return '<div class="empty" style="grid-column:1/-1">'+(q||f!=='todas'?'No hay recetas con ese filtro.':'Todavía no hay recetas. ¡Crea la primera!')+'</div>';
-  return list.map(r => '<div class="rc" data-a="go" data-v="receta/'+r.id+'"><div class="im" style="'+photoStyle(r.id, r.cat)+'">'+photoIcon(r.id, r.cat)+(r.fav?'<span class="hr"><i class="ti ti-heart"></i></span>':'')+'</div><div class="tx"><div class="tt">'+esc(r.title)+'</div><div class="muted">'+(CATS[r.cat]||CATS.comida).l+(r.mins?' · '+r.mins+' min':'')+'</div></div></div>').join('');
+  const order = [...S.recipes].sort((a,b)=>(a.created||0)-(b.created||0)).map(r=>r.id);
+  return list.map(r => '<div class="tk" data-a="go" data-v="receta/'+r.id+'"><div class="tw"><div class="im" style="'+photoStyle(r.id, r.cat)+'">'+photoIcon(r.id, r.cat)+(r.fav?'<span class="hr"><i class="ti ti-heart"></i></span>':'')+'</div>'+
+    '<div class="no">DELI · Nº '+String(order.indexOf(r.id)+1).padStart(3,'0')+'</div><div class="tx"><div class="tt">'+esc(r.title)+'</div><div class="mt">'+(CATS[r.cat]||CATS.comida).l.toUpperCase()+(r.mins?' · '+r.mins+' MIN':'')+' · '+r.serv+' RAC.</div></div></div><div class="zz"></div></div>').join('');
 }
 function viewRecetas(){
   const n = cartCount();
   let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="inicio" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Recetas</div>'+
-    '<button class="ib" data-a="go" data-v="cesta" aria-label="Cesta" style="position:relative"><i class="ti ti-basket"></i>'+(n?'<span style="position:absolute;top:0;right:-4px;background:var(--am);border-radius:10px;font-size:11px;font-weight:800;padding:1px 6px">'+n+'</span>':'')+'</button></div>';
+    '<button class="ib" data-a="go" data-v="cesta" aria-label="Cesta">'+icoBolsa(38, n)+'</button></div>';
   h += '<div class="search"><i class="ti ti-search" aria-hidden="true"></i><input data-bind="u.rq" data-live="rlist" value="'+esc(UI.rq)+'" placeholder="Buscar receta o ingrediente" type="search"></div>';
   const fl = [['todas','Todas']].concat(Object.keys(CATS).map(k=>[k, CATS[k].l+'s'])).concat([['fav','Favoritas']]);
   h += '<div class="hscroll">'+fl.map(x=>'<button class="chip'+(UI.rf===x[0]?' on':'')+'" data-a="rfilter" data-v="'+x[0]+'">'+(x[0]==='fav'?'<i class="ti ti-heart"></i>':'')+x[1]+'</button>').join('')+'</div>';
-  h += '<button class="bar yel" data-a="go" data-v="batido"><i class="ti ti-blender"></i><span class="f"><b>Crear batido</b>Base, fruta, extra y toque</span><i class="ti ti-plus" style="font-size:22px"></i></button>';
+  h += '<button class="bar yel" data-a="go" data-v="batido">'+icoVaso(36)+'<span class="f"><b>Crear batido</b>Base, fruta, extra y toque</span><i class="ti ti-plus" style="font-size:22px"></i></button>';
   h += '<div class="grid2" id="rlist">'+recipeGrid()+'</div>';
-  h += '<button class="bar blue" data-a="go" data-v="cesta"><i class="ti ti-basket" style="color:var(--am)"></i><span class="f"><b>Tu cesta</b>'+(n?S.cart.items.length+' recetas'+(S.cart.extra.length?' · '+S.cart.extra.length+' sueltos':''):'Vacía de momento')+'</span><i class="ti ti-chevron-right"></i></button>';
+  h += '<button class="bar blue" data-a="go" data-v="cesta">'+icoBolsa(40)+'<span class="f"><b>Tu cesta</b>'+(n?S.cart.items.length+' recetas'+(S.cart.extra.length?' · '+S.cart.extra.length+' sueltos':''):'Vacía de momento')+'</span><i class="ti ti-chevron-right"></i></button>';
   h += '<button class="bar" style="background:var(--gr)" data-a="go" data-v="menu"><i class="ti ti-calendar-event"></i><span class="f"><b>Menú de la semana</b>Organiza comidas y cenas</span><i class="ti ti-chevron-right"></i></button>';
   h += '<div class="row" style="margin-top:14px"><button class="btn" data-a="go" data-v="editreceta/nueva"><i class="ti ti-plus"></i>Nueva receta</button><button class="btn" data-a="receive"><i class="ti ti-download"></i>Recibir receta</button></div>';
   return h;
@@ -1155,7 +1264,7 @@ function cartLines(){
   return [...map.values()].map(e => ({...e, label: e.n>0 ? ingTxt(niceNum(e.n), e.u, e.name) : (e.txt.length ? ingTxt(e.txt.join(' + '), e.u, e.name) : ingTxt('', e.u, e.name))}));
 }
 function viewCesta(){
-  let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="recetas" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Tu cesta</div>'+(cartCount()?'<button class="ib" data-a="sharecart" aria-label="Compartir lista"><i class="ti ti-share"></i></button>':'')+'</div>';
+  let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="recetas" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Tu cesta '+icoBolsa(30)+'</div>'+(cartCount()?'<button class="ib" data-a="sharecart" aria-label="Compartir lista"><i class="ti ti-share"></i></button>':'')+'</div>';
   if (S.cart.items.length) {
     h += '<div class="lbl first">Recetas en la cesta</div><div>'+S.cart.items.map((it,i)=>{ const r = recById(it.rid); return r ? '<span class="pill">'+esc(r.title)+' · '+it.serv+' rac.<button data-a="cartrm" data-v="'+i+'" aria-label="Quitar"><i class="ti ti-x"></i></button></span>' : ''; }).join('')+'</div>';
   }
@@ -1502,8 +1611,10 @@ Object.assign(A, {
 });
 
 /* ---------- Arranque ---------- */
+if (S.seeded && !S.seedMarked) { SEED_TITLES.forEach(t => { const r = S.recipes.filter(x=>x.title===t).sort((a,b)=>(a.created||0)-(b.created||0))[0]; if (r) r.seed = true; }); S.seedMarked = true; saveLocal(); }
 updateExList();
 render();
+setTimeout(()=>{ try { checkLogros(); } catch(e){} }, 1500);
 DB.all().then(p => { PHOTOS = p; if (Object.keys(p).length) render(true); }).catch(()=>{});
 if (driveOn()) loadGIS().catch(()=>{});
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
