@@ -264,7 +264,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2200); }
 
 /* ---------- Datos ---------- */
-const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
+const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, menuCopy:null, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
 S = Object.assign(DEF(), S || {});
@@ -1192,7 +1192,12 @@ function viewMenu(){
     h += '<div class="card'+(d===t?' yel':'')+'" style="padding:10px 14px"><div style="font-weight:800;margin-bottom:2px">'+cap(DSEM[pd(d).getDay()])+' '+pd(d).getDate()+'</div>'+
       MEALS.map(([k,l])=>{ const v = slotTxt(day[k]); return '<div class="meal" data-a="menuslot" data-v="'+i+'|'+k+'"><span class="k">'+l+'</span><span class="v'+(v?'':' e')+'">'+(v?esc(v):'+ Añadir')+'</span>'+(day[k]&&day[k].startsWith('r:')?'<i class="ti ti-book"></i>':'')+'</div>'; }).join('')+'</div>';
   }
+  const empty = !Object.values(wk).some(d=>d && Object.keys(d).length);
   h += '<button class="btn pri full" style="margin-top:16px" data-a="menucart"><i class="ti ti-basket"></i>Añadir la semana a la cesta</button><p class="muted" style="text-align:center">Se añade una ración por cada receta del menú.</p>';
+  h += '<div class="lbl">Reutilizar este menú</div>';
+  h += '<div class="row"><button class="btn" data-a="menucopy"'+(empty?' disabled':'')+'><i class="ti ti-copy"></i>Copiar semana</button><button class="btn" data-a="menupaste"'+(S.menuCopy?'':' disabled')+'><i class="ti ti-clipboard"></i>Pegar aquí</button></div>';
+  h += '<button class="btn full" style="margin-top:8px" data-a="menurepeat"'+(empty?' disabled':'')+'><i class="ti ti-repeat"></i>Repetir en las próximas semanas</button>';
+  if (!empty) h += '<button class="lnk" style="display:block;margin:10px auto 0;color:var(--ko)" data-a="menuempty">Vaciar esta semana</button>';
   return h;
 }
 function menuOptions(){
@@ -1277,6 +1282,15 @@ Object.assign(A, {
   menupick: v => { const wk = menuWeek(); wk[MS.i] = wk[MS.i] || {}; wk[MS.i][MS.k] = 'r:'+v; save(); closeSheet(); MS = null; render(true); },
   menutxt: () => { const t = (MS.txt||'').trim(); if (!t) return; const wk = menuWeek(); wk[MS.i] = wk[MS.i] || {}; wk[MS.i][MS.k] = t; save(); closeSheet(); MS = null; render(true); },
   menuclear: () => { const wk = menuWeek(); if (wk[MS.i]) delete wk[MS.i][MS.k]; save(); closeSheet(); MS = null; render(true); },
+  menucopy: () => { S.menuCopy = clone(menuWeek()); save(); toast('Semana copiada. Ve a otra semana y pulsa Pegar aquí'); render(true); },
+  menupaste: () => { if (!S.menuCopy) return; const wk = menuWeek();
+    if (Object.values(wk).some(d=>d && Object.keys(d).length) && !confirm('Esta semana ya tiene cosas. ¿Cambiarlas por la semana copiada?')) return;
+    S.menu[UI.mweek] = clone(S.menuCopy); save(); render(true); toast('Menú pegado'); },
+  menurepeat: () => { openSheet('<div class="top"><div class="ttl" style="font-size:19px"><i class="ti ti-repeat"></i>Repetir menú</div><button class="ib" data-a="close" aria-label="Cerrar"><i class="ti ti-x"></i></button></div>'+
+    '<p>¿En cuántas semanas siguientes quieres repetir este menú?</p><div>'+[1,2,3,4,8].map(n=>'<button class="chip" data-a="menurep" data-v="'+n+'">'+n+(n===1?' semana':' semanas')+'</button>').join('')+'</div>'+
+    '<p class="muted">Los días que ya tengan algo en esas semanas se cambiarán por este menú.</p>'); },
+  menurep: v => { const src = clone(menuWeek()); for (let i=1;i<=Number(v);i++) S.menu[addD(UI.mweek, 7*i)] = clone(src); save(); closeSheet(); render(true); toast('Menú repetido en '+v+(v==='1'?' semana':' semanas')); },
+  menuempty: () => { if (!confirm('¿Vaciar el menú de esta semana?')) return; S.menu[UI.mweek] = {}; save(); render(true); },
   menucart: () => { const wk = menuWeek(); let n = 0; Object.values(wk).forEach(day => Object.values(day||{}).forEach(v => { if (v && v.startsWith('r:') && recById(v.slice(2))) { addToCart(v.slice(2), 1); n++; } }));
     if (!n) { toast('No hay recetas en el menú de esta semana'); return; } save(); toast(n+(n===1?' receta añadida':' recetas añadidas')+' a la cesta'); },
   receive: () => renderReceive(),
