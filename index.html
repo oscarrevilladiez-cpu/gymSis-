@@ -1620,6 +1620,7 @@ Object.assign(A, {
 /* =====================================================
    ESTUDIO · fase 3 (imágenes para redes)
    ===================================================== */
+const SHIELD = [0.5,0,0.475,0.006,0.45,0.018,0.425,0.028,0.4,0.034,0.375,0.04,0.35,0.042,0.325,0.04,0.3,0.038,0.275,0.03,0.25,0.022,0.225,0.008,0.2,0.004,0.175,0.028,0.15,0.051,0.125,0.075,0.1,0.097,0.075,0.123,0.05,0.148,0.025,0.17,0.016,0.183,0.024,0.2,0.035,0.217,0.045,0.233,0.053,0.25,0.059,0.267,0.067,0.283,0.073,0.3,0.079,0.317,0.081,0.333,0.084,0.35,0.081,0.367,0.079,0.383,0.075,0.4,0.073,0.417,0.067,0.433,0.063,0.45,0.057,0.467,0.051,0.483,0.043,0.5,0.035,0.517,0.026,0.533,0.02,0.55,0.012,0.567,0.008,0.583,0.004,0.6,0.002,0.617,0,0.633,0.002,0.65,0.002,0.667,0.004,0.683,0.008,0.7,0.012,0.717,0.016,0.733,0.02,0.75,0.026,0.767,0.033,0.783,0.041,0.8,0.053,0.817,0.065,0.833,0.081,0.85,0.1,0.867,0.12,0.883,0.155,0.9,0.198,0.917,0.312,0.933,0.397,0.95,0.438,0.967,0.462,0.983,0.5,1,0.538,0.983,0.562,0.967,0.603,0.95,0.688,0.933,0.802,0.917,0.845,0.9,0.88,0.883,0.9,0.867,0.919,0.85,0.935,0.833,0.947,0.817,0.959,0.8,0.967,0.783,0.974,0.767,0.98,0.75,0.984,0.733,0.988,0.717,0.992,0.7,0.996,0.683,0.998,0.667,0.998,0.65,1,0.633,0.998,0.617,0.996,0.6,0.992,0.583,0.988,0.567,0.98,0.55,0.974,0.533,0.965,0.517,0.957,0.5,0.949,0.483,0.943,0.467,0.937,0.45,0.933,0.433,0.927,0.417,0.925,0.4,0.921,0.383,0.919,0.367,0.916,0.35,0.919,0.333,0.921,0.317,0.927,0.3,0.933,0.283,0.941,0.267,0.947,0.25,0.955,0.233,0.965,0.217,0.976,0.2,0.984,0.183,0.975,0.17,0.95,0.148,0.925,0.123,0.9,0.097,0.875,0.075,0.85,0.051,0.825,0.028,0.8,0.004,0.775,0.008,0.75,0.022,0.725,0.03,0.7,0.038,0.675,0.04,0.65,0.042,0.625,0.04,0.6,0.034,0.575,0.028,0.55,0.018,0.525,0.006];
 const EST_COLORS = ['#F4C0D1','#F2D86A','#2E4A7A','#9ED9C7','#C0DD97','#B5523B','#1E1E1E','#FFFFFF','#F3E9D7'];
 let ES = null, esImg = null, esLogo = null, esTimer = null, esBlob = null;
 function esNew(over){
@@ -1715,6 +1716,11 @@ function esDraw(){
     if (ES.mask==='circle') { const d = Math.min(r.w, r.h); r.x += (r.w-d)/2; r.y += (r.h-d)/2; r.w = r.h = d; ctx.beginPath(); ctx.arc(r.x+d/2, r.y+d/2, d/2, 0, Math.PI*2); }
     else if (ES.mask==='star') { const d = Math.min(r.w, r.h), cx = r.x + r.w/2, cyy = r.y + r.h/2, R = d/2, ri = R*0.48; r.x = cx - R; r.y = cyy - R; r.w = r.h = d;
       ctx.beginPath(); for (let j=0;j<10;j++){ const rr = j%2 ? ri : R, a = -Math.PI/2 + j*Math.PI/5; ctx.lineTo(cx + rr*Math.cos(a), cyy + rr*Math.sin(a)); } ctx.closePath(); ctx.lineJoin = 'round'; }
+    else if (ES.mask==='shield') { const w = Math.min(r.w, r.h/1.03), h = w*1.03, x0 = r.x + (r.w-w)/2, y0 = r.y + (r.h-h)/2; r.x = x0; r.y = y0; r.w = w; r.h = h;
+      const Q = SHIELD, n = Q.length/2, X = i => x0 + Q[(i%n)*2]*w, Y = i => y0 + Q[(i%n)*2+1]*h;
+      ctx.beginPath(); ctx.moveTo((X(0)+X(1))/2, (Y(0)+Y(1))/2);
+      for (let i=1;i<=n;i++) ctx.quadraticCurveTo(X(i), Y(i), (X(i)+X(i+1))/2, (Y(i)+Y(i+1))/2);
+      ctx.closePath(); }
     else if (ES.mask==='arch') { ctx.beginPath(); ctx.moveTo(r.x, r.y+r.h); ctx.lineTo(r.x, r.y+r.w/2); ctx.arc(r.x+r.w/2, r.y+r.w/2, r.w/2, Math.PI, 0); ctx.lineTo(r.x+r.w, r.y+r.h); ctx.closePath(); }
     else roundRectPath(ctx, r.x, r.y, r.w, r.h, 70);
     ctx.clip();
@@ -1741,7 +1747,7 @@ function viewEstudio(){
     h += '<div class="row" style="margin-top:10px"><button class="btn" data-a="photo" data-v="e"><i class="ti ti-photo"></i>'+(ES.photo?'Cambiar foto':'Elegir foto')+'</button></div>';
     if (!ES.photo) h += '<p class="muted" style="margin:6px 0 0;text-align:center">Sin foto, la imagen sale solo con el color y los textos.</p>';
     if (ES.photo) h += '<div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="flex:none">Zoom</span><input type="range" min="1" max="3" step="0.05" value="'+esc(ES.zoom)+'" data-bind="e.zoom" data-live="est" style="padding:0;background:none"></div><p class="muted" style="margin:2px 0 0">Arrastra la foto con el dedo para encuadrarla.</p>';
-    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+'</div>';
+    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+chip('esmask','shield',ES.mask,'Ruta 66','shield')+'</div>';
     if (ES.mask==='none') h += '<div class="lbl">Posición de la caja</div><div>'+chip('esbox','top',ES.box,'Arriba')+chip('esbox','center',ES.box,'Centro')+chip('esbox','bottom',ES.box,'Abajo')+'</div>';
   }
   h += '<div class="lbl">'+(ES.mode==='foto' && ES.mask==='none' ? 'Color de la caja' : 'Color de fondo')+'</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'+
