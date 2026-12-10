@@ -1632,6 +1632,23 @@ function esLoadPhoto(src){
 }
 function hexLum(h){ h = h.replace('#',''); const r = parseInt(h.substr(0,2),16)/255, g = parseInt(h.substr(2,2),16)/255, b = parseInt(h.substr(4,2),16)/255; return 0.299*r + 0.587*g + 0.114*b; }
 const inkOn = c => hexLum(c) > 0.6 ? '#2E4A7A' : '#FFFFFF';
+const esSpecial = () => ES.color==='tile' || ES.color==='taxi';
+const esBox = () => ES.color==='tile' ? '#FFFFFF' : ES.color==='taxi' ? '#F7C531' : ES.color;
+const esInk = () => ES.color==='tile' ? '#2E4A7A' : ES.color==='taxi' ? '#1E1E1E' : inkOn(ES.color);
+function checker(ctx, W, y, sz, rows){ for (let r=0;r<rows;r++) for (let x=0;x<W;x+=sz){ ctx.fillStyle = ((x/sz + r) % 2) ? '#1E1E1E' : '#F7C531'; ctx.fillRect(x, y + r*sz, sz, sz); } }
+function paintBg(ctx, W, H){
+  if (ES.color==='tile') {
+    ctx.fillStyle = '#D3D7DD'; ctx.fillRect(0,0,W,H);
+    const tw = 180, th = 90, g = 7;
+    for (let row=0, y=0; y<H; row++, y+=th) for (let x = (row%2 ? -tw/2 : 0); x<W; x+=tw) {
+      ctx.fillStyle = '#FBFBF8'; roundRectPath(ctx, x+g/2, y+g/2, tw-g, th-g, 10); ctx.fill();
+      ctx.fillStyle = 'rgba(46,74,122,.06)'; ctx.fillRect(x+g/2+6, y+th-g/2-12, tw-g-12, 6);
+    }
+  } else if (ES.color==='taxi') {
+    ctx.fillStyle = '#F7C531'; ctx.fillRect(0,0,W,H);
+    checker(ctx, W, 40, 40, 2); checker(ctx, W, H-120, 40, 2);
+  } else { ctx.fillStyle = ES.color; ctx.fillRect(0,0,W,H); }
+}
 function esSize(){ return ES.fmt==='1:1' ? [1080,1080] : [1080,1920]; }
 function wrapLines(ctx, text, maxW){
   const words = String(text||'').split(/\s+/).filter(Boolean), lines = []; let cur = '';
@@ -1653,27 +1670,28 @@ function drawStars(ctx, W, y, color){
 function drawMark(ctx, W, H, onColor){
   if (!ES.mark || !esLogo) return;
   ctx.font = '800 52px Nunito, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  const s = 70, tw = ctx.measureText('gymSıs').width, x = W - 56 - s - 14 - tw, y = H - 56 - s;
+  const s = 70, tw = ctx.measureText('gymSıs').width, x = W - 56 - s - 14 - tw, y = H - (ES.color==='taxi' ? 150 : 56) - s;
   ctx.drawImage(esLogo, x, y, s, s);
   let tx = x + s + 14; const ty = y + s/2 + 2, ink = onColor || '#FFFFFF';
   ctx.fillStyle = ink; ctx.fillText('gym', tx, ty); tx += ctx.measureText('gym').width;
-  ctx.fillStyle = Math.abs(hexLum(ES.color) - hexLum('#F2D86A')) < 0.1 && ink !== '#FFFFFF' ? '#B5523B' : '#F2D86A'; ctx.fillText('S', tx, ty+4); tx += ctx.measureText('S').width;
+  ctx.fillStyle = (Math.abs(hexLum(esBox()) - hexLum('#F2D86A')) < 0.1 || ES.color==='tile') && ink !== '#FFFFFF' ? '#B5523B' : '#F2D86A'; ctx.fillText('S', tx, ty+4); tx += ctx.measureText('S').width;
   ctx.fillStyle = ink; ctx.fillText('ıs', tx, ty);
 }
 function esDraw(){
   const cv = $('#escv'); if (!cv || !ES) return;
   const [W, H] = esSize(); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const ctx = cv.getContext('2d'), bg = ES.color, ink = inkOn(bg);
-  ctx.clearRect(0,0,W,H); ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+  const ctx = cv.getContext('2d'), bg = esBox(), ink = esInk();
+  ctx.clearRect(0,0,W,H); paintBg(ctx, W, H);
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   if (ES.mode==='datos') {
     const cy = H/2;
     ctx.fillStyle = ink;
-    if (ES.t0) { ctx.font = '800 54px Nunito, sans-serif'; ctx.globalAlpha = .75; ctx.fillText(ES.t0.toUpperCase(), W/2, cy - 210); ctx.globalAlpha = 1; }
+    if (ES.color==='tile') { ctx.fillStyle = '#FFFFFF'; roundRectPath(ctx, 90, cy - 360, W-180, 620, 40); ctx.fill(); ctx.fillStyle = '#2E4A7A'; roundRectPath(ctx, 90, cy - 360, W-180, 110, 40); ctx.fill(); ctx.fillRect(90, cy-290, W-180, 40); }
+    if (ES.t0) { ctx.font = '800 54px Nunito, sans-serif'; ctx.fillStyle = ES.color==='tile' ? '#FFFFFF' : ink; ctx.globalAlpha = ES.color==='tile' ? 1 : .75; ctx.fillText(ES.t0.toUpperCase(), W/2, cy - (ES.color==='tile' ? 285 : 210)); ctx.globalAlpha = 1; ctx.fillStyle = ink; }
     ctx.font = '800 '+(ES.t1.length > 9 ? 150 : 200)+'px Nunito, sans-serif'; ctx.fillText(ES.t1 || '0 km', W/2, cy - 20);
     ctx.font = '800 72px Nunito, sans-serif'; ctx.fillStyle = ink===('#FFFFFF') ? '#F2D86A' : '#B5523B'; ctx.fillText(ES.t2, W/2, cy + 90);
     ctx.font = '400 50px Nunito, sans-serif'; ctx.fillStyle = ink; ctx.fillText(ES.t3, W/2, cy + 170);
-    drawStars(ctx, W, H - 200, ink===('#FFFFFF') ? 'rgba(255,255,255,.85)' : 'rgba(46,74,122,.85)');
+    if (!esSpecial()) drawStars(ctx, W, H - 200, ink===('#FFFFFF') ? 'rgba(255,255,255,.85)' : 'rgba(46,74,122,.85)');
     drawMark(ctx, W, H, ink);
   } else if (ES.mask==='none') {
     if (esImg) drawCover(ctx, esImg, 0, 0, W, H);
@@ -1695,6 +1713,8 @@ function esDraw(){
     const r = sq ? {x:150, y:90, w:780, h:640} : {x:110, y:240, w:860, h:1060};
     ctx.save();
     if (ES.mask==='circle') { const d = Math.min(r.w, r.h); r.x += (r.w-d)/2; r.y += (r.h-d)/2; r.w = r.h = d; ctx.beginPath(); ctx.arc(r.x+d/2, r.y+d/2, d/2, 0, Math.PI*2); }
+    else if (ES.mask==='star') { const d = Math.min(r.w, r.h), cx = r.x + r.w/2, cyy = r.y + r.h/2, R = d/2, ri = R*0.48; r.x = cx - R; r.y = cyy - R; r.w = r.h = d;
+      ctx.beginPath(); for (let j=0;j<10;j++){ const rr = j%2 ? ri : R, a = -Math.PI/2 + j*Math.PI/5; ctx.lineTo(cx + rr*Math.cos(a), cyy + rr*Math.sin(a)); } ctx.closePath(); ctx.lineJoin = 'round'; }
     else if (ES.mask==='arch') { ctx.beginPath(); ctx.moveTo(r.x, r.y+r.h); ctx.lineTo(r.x, r.y+r.w/2); ctx.arc(r.x+r.w/2, r.y+r.w/2, r.w/2, Math.PI, 0); ctx.lineTo(r.x+r.w, r.y+r.h); ctx.closePath(); }
     else roundRectPath(ctx, r.x, r.y, r.w, r.h, 70);
     ctx.clip();
@@ -1716,17 +1736,19 @@ function viewEstudio(){
     '<div class="seg"><button class="'+(ES.fmt==='1:1'?'on':'')+'" data-a="esfmt" data-v="1:1">1:1</button><button class="'+(ES.fmt==='9:16'?'on':'')+'" data-a="esfmt" data-v="9:16">9:16</button></div></div>';
   h += '<div class="seg" style="margin-top:6px"><button style="flex:1" class="'+(ES.mode==='datos'?'on':'')+'" data-a="esmode" data-v="datos">Tarjeta de datos</button><button style="flex:1" class="'+(ES.mode==='foto'?'on':'')+'" data-a="esmode" data-v="foto">Foto</button></div>';
   const [cw, ch] = esSize();
-  h += '<div style="display:flex;justify-content:center;margin-top:12px"><canvas id="escv" width="'+cw+'" height="'+ch+'" style="width:'+(ES.fmt==='1:1'?'100%':'62%')+';max-width:420px;aspect-ratio:'+cw+'/'+ch+';border-radius:14px;box-shadow:0 0 0 1px var(--bo);touch-action:none;background:'+ES.color+'"></canvas></div>';
+  h += '<div style="display:flex;justify-content:center;margin-top:12px"><canvas id="escv" width="'+cw+'" height="'+ch+'" style="width:'+(ES.fmt==='1:1'?'100%':'62%')+';max-width:420px;aspect-ratio:'+cw+'/'+ch+';border-radius:14px;box-shadow:0 0 0 1px var(--bo);touch-action:none;background:'+esBox()+'"></canvas></div>';
   if (ES.mode==='foto') {
     h += '<div class="row" style="margin-top:10px"><button class="btn" data-a="photo" data-v="e"><i class="ti ti-photo"></i>'+(ES.photo?'Cambiar foto':'Elegir foto')+'</button></div>';
     if (!ES.photo) h += '<p class="muted" style="margin:6px 0 0;text-align:center">Sin foto, la imagen sale solo con el color y los textos.</p>';
     if (ES.photo) h += '<div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="flex:none">Zoom</span><input type="range" min="1" max="3" step="0.05" value="'+esc(ES.zoom)+'" data-bind="e.zoom" data-live="est" style="padding:0;background:none"></div><p class="muted" style="margin:2px 0 0">Arrastra la foto con el dedo para encuadrarla.</p>';
-    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+'</div>';
+    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+'</div>';
     if (ES.mask==='none') h += '<div class="lbl">Posición de la caja</div><div>'+chip('esbox','top',ES.box,'Arriba')+chip('esbox','center',ES.box,'Centro')+chip('esbox','bottom',ES.box,'Abajo')+'</div>';
   }
   h += '<div class="lbl">'+(ES.mode==='foto' && ES.mask==='none' ? 'Color de la caja' : 'Color de fondo')+'</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'+
     EST_COLORS.map(c=>'<button data-a="escolor" data-v="'+c+'" aria-label="Color '+c+'" style="width:34px;height:34px;border-radius:50%;background:'+c+';border:'+(c==='#FFFFFF'?'1.5px solid var(--bo)':'0')+';'+(ES.color===c?'box-shadow:0 0 0 3px #fff,0 0 0 5px var(--az)':'')+'"></button>').join('')+
-    '<label style="width:34px;height:34px;border-radius:50%;border:1.5px dashed var(--az);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden"><i class="ti ti-plus"></i><input type="color" value="'+esc(ES.color)+'" data-bind="e.color" data-live="est" style="position:absolute;inset:0;opacity:0;padding:0"></label></div>';
+    '<button data-a="escolor" data-v="tile" aria-label="Azulejo de metro" style="width:34px;height:34px;border-radius:50%;border:1.5px solid var(--bo);background:#FBFBF8 linear-gradient(#C9CED6 2px,transparent 2px) 0 0/14px 8px;'+(ES.color==='tile'?'box-shadow:0 0 0 3px #fff,0 0 0 5px var(--az)':'')+'"></button>'+
+    '<button data-a="escolor" data-v="taxi" aria-label="Taxi" style="width:34px;height:34px;border-radius:50%;border:0;background:conic-gradient(#1E1E1E 25%,#F7C531 0 50%,#1E1E1E 0 75%,#F7C531 0) 0 0/12px 12px;'+(ES.color==='taxi'?'box-shadow:0 0 0 3px #fff,0 0 0 5px var(--az)':'')+'"></button>'+
+    '<label style="width:34px;height:34px;border-radius:50%;border:1.5px dashed var(--az);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden"><i class="ti ti-plus"></i><input type="color" value="'+esc(esSpecial()?'#F4C0D1':ES.color)+'" data-bind="e.color" data-live="est" style="position:absolute;inset:0;opacity:0;padding:0"></label></div>';
   h += '<div class="lbl">Textos</div>';
   if (ES.mode==='datos') h += '<input data-bind="e.t0" data-live="est" value="'+esc(ES.t0)+'" placeholder="Etiqueta: Carrera, Piscina…"><input data-bind="e.t1" data-live="est" value="'+esc(ES.t1)+'" placeholder="21,1 km" style="margin-top:6px;font-weight:800"><input data-bind="e.t2" data-live="est" value="'+esc(ES.t2)+'" placeholder="1:58:32 · 5:37/km" style="margin-top:6px"><input data-bind="e.t3" data-live="est" value="'+esc(ES.t3)+'" placeholder="Domingo 24 de enero" style="margin-top:6px">';
   else h += '<input data-bind="e.t1" data-live="est" value="'+esc(ES.t1)+'" placeholder="Título: Batido rosa" style="font-weight:800"><input data-bind="e.t2" data-live="est" value="'+esc(ES.t2)+'" placeholder="Subtítulo: fresa · avena · yogur" style="margin-top:6px">';
