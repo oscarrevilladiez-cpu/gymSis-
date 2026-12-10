@@ -1715,6 +1715,15 @@ function esDraw(){
     if (ES.mask==='circle') { const d = Math.min(r.w, r.h); r.x += (r.w-d)/2; r.y += (r.h-d)/2; r.w = r.h = d; ctx.beginPath(); ctx.arc(r.x+d/2, r.y+d/2, d/2, 0, Math.PI*2); }
     else if (ES.mask==='star') { const d = Math.min(r.w, r.h), cx = r.x + r.w/2, cyy = r.y + r.h/2, R = d/2, ri = R*0.48; r.x = cx - R; r.y = cyy - R; r.w = r.h = d;
       ctx.beginPath(); for (let j=0;j<10;j++){ const rr = j%2 ? ri : R, a = -Math.PI/2 + j*Math.PI/5; ctx.lineTo(cx + rr*Math.cos(a), cyy + rr*Math.sin(a)); } ctx.closePath(); ctx.lineJoin = 'round'; }
+    else if (ES.mask==='shield') { const w = Math.min(r.w, r.h/1.08), h = w*1.08, x0 = r.x + (r.w-w)/2, y0 = r.y + (r.h-h)/2; r.x = x0; r.y = y0; r.w = w; r.h = h;
+      const P = (x, y) => [x0 + x*w, y0 + y*h];
+      ctx.beginPath(); ctx.moveTo(...P(0.04,0.08));
+      ctx.bezierCurveTo(...P(0.18,0.13), ...P(0.36,0.10), ...P(0.50,0.02));
+      ctx.bezierCurveTo(...P(0.64,0.10), ...P(0.82,0.13), ...P(0.96,0.08));
+      ctx.bezierCurveTo(...P(1.00,0.30), ...P(1.00,0.52), ...P(0.92,0.68));
+      ctx.bezierCurveTo(...P(0.82,0.86), ...P(0.62,0.92), ...P(0.50,1.00));
+      ctx.bezierCurveTo(...P(0.38,0.92), ...P(0.18,0.86), ...P(0.08,0.68));
+      ctx.bezierCurveTo(...P(0.00,0.52), ...P(0.00,0.30), ...P(0.04,0.08)); ctx.closePath(); }
     else if (ES.mask==='arch') { ctx.beginPath(); ctx.moveTo(r.x, r.y+r.h); ctx.lineTo(r.x, r.y+r.w/2); ctx.arc(r.x+r.w/2, r.y+r.w/2, r.w/2, Math.PI, 0); ctx.lineTo(r.x+r.w, r.y+r.h); ctx.closePath(); }
     else roundRectPath(ctx, r.x, r.y, r.w, r.h, 70);
     ctx.clip();
@@ -1741,7 +1750,7 @@ function viewEstudio(){
     h += '<div class="row" style="margin-top:10px"><button class="btn" data-a="photo" data-v="e"><i class="ti ti-photo"></i>'+(ES.photo?'Cambiar foto':'Elegir foto')+'</button></div>';
     if (!ES.photo) h += '<p class="muted" style="margin:6px 0 0;text-align:center">Sin foto, la imagen sale solo con el color y los textos.</p>';
     if (ES.photo) h += '<div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="flex:none">Zoom</span><input type="range" min="1" max="3" step="0.05" value="'+esc(ES.zoom)+'" data-bind="e.zoom" data-live="est" style="padding:0;background:none"></div><p class="muted" style="margin:2px 0 0">Arrastra la foto con el dedo para encuadrarla.</p>';
-    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+'</div>';
+    h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+chip('esmask','shield',ES.mask,'Ruta 66','shield')+'</div>';
     if (ES.mask==='none') h += '<div class="lbl">Posición de la caja</div><div>'+chip('esbox','top',ES.box,'Arriba')+chip('esbox','center',ES.box,'Centro')+chip('esbox','bottom',ES.box,'Abajo')+'</div>';
   }
   h += '<div class="lbl">'+(ES.mode==='foto' && ES.mask==='none' ? 'Color de la caja' : 'Color de fondo')+'</div><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'+
