@@ -1663,7 +1663,7 @@ function wrapLines(ctx, text, maxW){
 }
 function roundRectPath(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
 function drawCover(ctx, im, x, y, w, h){
-  const z = Math.max(1, num(ES.zoom)||1), k = Math.max(w/im.width, h/im.height) * z, dw = im.width*k, dh = im.height*k;
+  const z = Math.max(1, num(ES.zoom)||1), k = Math.max(w/im.width, h/im.height) * 1.15 * z, dw = im.width*k, dh = im.height*k;
   const mx = Math.max(0, (dw-w)/2), my = Math.max(0, (dh-h)/2);
   ES.ox = Math.max(-mx, Math.min(mx, ES.ox)); ES.oy = Math.max(-my, Math.min(my, ES.oy));
   ctx.drawImage(im, x + (w-dw)/2 + ES.ox, y + (h-dh)/2 + ES.oy, dw, dh);
@@ -1775,7 +1775,8 @@ function esAfterRender(){
   esDraw();
   if (document.fonts && document.fonts.load && !esAfterRender.fontsOk) document.fonts.load('800 40px Nunito').then(() => { esAfterRender.fontsOk = true; esDraw(); }, ()=>{});
   let drag = null;
-  cv.onpointerdown = e => { if (!esImg || ES.mode!=='foto') return; drag = {x:e.clientX, y:e.clientY, ox:ES.ox, oy:ES.oy}; cv.setPointerCapture(e.pointerId); };
+  cv.onpointerdown = e => { if (!esImg || ES.mode!=='foto') return; e.preventDefault(); drag = {x:e.clientX, y:e.clientY, ox:ES.ox, oy:ES.oy}; cv.setPointerCapture(e.pointerId); };
+  cv.ontouchmove = e => { if (drag) e.preventDefault(); };
   cv.onpointermove = e => { if (!drag) return; const k = cv.width / cv.clientWidth; ES.ox = drag.ox + (e.clientX-drag.x)*k; ES.oy = drag.oy + (e.clientY-drag.y)*k; esSchedule(); };
   cv.onpointerup = cv.onpointercancel = () => { drag = null; };
 }
