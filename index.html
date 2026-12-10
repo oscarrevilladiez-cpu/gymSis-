@@ -139,6 +139,11 @@ button.dot{padding:0;color:var(--az)}
 .sw.on{background:var(--az)}
 .sw.on::after{left:21px}
 .foot{text-align:center;font-size:11px;opacity:.6;margin-top:24px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:30px;background:transparent!important;border:0;padding:0;accent-color:#E8742F}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#E8742F}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#E8742F}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:4px solid #E8742F;margin-top:-9px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #E8742F}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .tk{cursor:pointer}
 .tk .tw{border:1.5px solid var(--bo);border-bottom:0;border-radius:14px 14px 0 0;overflow:hidden;background:#fff}
@@ -1746,7 +1751,7 @@ function viewEstudio(){
   if (ES.mode==='foto') {
     h += '<div class="row" style="margin-top:10px"><button class="btn" data-a="photo" data-v="e"><i class="ti ti-photo"></i>'+(ES.photo?'Cambiar foto':'Elegir foto')+'</button></div>';
     if (!ES.photo) h += '<p class="muted" style="margin:6px 0 0;text-align:center">Sin foto, la imagen sale solo con el color y los textos.</p>';
-    if (ES.photo) h += '<div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="flex:none">Zoom</span><input type="range" min="1" max="3" step="0.05" value="'+esc(ES.zoom)+'" data-bind="e.zoom" data-live="est" style="padding:0;background:none"></div><p class="muted" style="margin:2px 0 0">Arrastra la foto con el dedo para encuadrarla.</p>';
+    if (ES.photo) h += '<div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="flex:none">Zoom</span><input type="range" min="1" max="3" step="0.05" value="'+esc(ES.zoom)+'" data-bind="e.zoom" data-live="est"></div><p class="muted" style="margin:2px 0 0">Arrastra la foto con el dedo para encuadrarla.</p>';
     h += '<div class="lbl">Máscara</div><div>'+chip('esmask','none',ES.mask,'Sin máscara','photo')+chip('esmask','circle',ES.mask,'Círculo','circle')+chip('esmask','arch',ES.mask,'Arco','door')+chip('esmask','round',ES.mask,'Redondeado','square-rounded')+chip('esmask','star',ES.mask,'Estrella','star')+chip('esmask','shield',ES.mask,'Ruta 66','shield')+'</div>';
     if (ES.mask==='none') h += '<div class="lbl">Posición de la caja</div><div>'+chip('esbox','top',ES.box,'Arriba')+chip('esbox','center',ES.box,'Centro')+chip('esbox','bottom',ES.box,'Abajo')+'</div>';
   }
