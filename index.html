@@ -1715,7 +1715,8 @@ function viewEstudio(){
   let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="inicio" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Estudio</div>'+
     '<div class="seg"><button class="'+(ES.fmt==='1:1'?'on':'')+'" data-a="esfmt" data-v="1:1">1:1</button><button class="'+(ES.fmt==='9:16'?'on':'')+'" data-a="esfmt" data-v="9:16">9:16</button></div></div>';
   h += '<div class="seg" style="margin-top:6px"><button style="flex:1" class="'+(ES.mode==='datos'?'on':'')+'" data-a="esmode" data-v="datos">Tarjeta de datos</button><button style="flex:1" class="'+(ES.mode==='foto'?'on':'')+'" data-a="esmode" data-v="foto">Foto</button></div>';
-  h += '<div style="display:flex;justify-content:center;margin-top:12px"><canvas id="escv" style="width:'+(ES.fmt==='1:1'?'100%':'62%')+';max-width:420px;border-radius:14px;box-shadow:0 0 0 1px var(--bo);touch-action:none;background:#eee"></canvas></div>';
+  const [cw, ch] = esSize();
+  h += '<div style="display:flex;justify-content:center;margin-top:12px"><canvas id="escv" width="'+cw+'" height="'+ch+'" style="width:'+(ES.fmt==='1:1'?'100%':'62%')+';max-width:420px;aspect-ratio:'+cw+'/'+ch+';border-radius:14px;box-shadow:0 0 0 1px var(--bo);touch-action:none;background:'+ES.color+'"></canvas></div>';
   if (ES.mode==='foto') {
     h += '<div class="row" style="margin-top:10px"><button class="btn" data-a="photo" data-v="e"><i class="ti ti-photo"></i>'+(ES.photo?'Cambiar foto':'Elegir foto')+'</button></div>';
     if (!ES.photo) h += '<p class="muted" style="margin:6px 0 0;text-align:center">Sin foto, la imagen sale solo con el color y los textos.</p>';
@@ -1731,15 +1732,15 @@ function viewEstudio(){
   else h += '<input data-bind="e.t1" data-live="est" value="'+esc(ES.t1)+'" placeholder="Título: Batido rosa" style="font-weight:800"><input data-bind="e.t2" data-live="est" value="'+esc(ES.t2)+'" placeholder="Subtítulo: fresa · avena · yogur" style="margin-top:6px">';
   h += '<div class="pl" style="margin-top:10px"><span>Logo de gymSis en la esquina</span><button class="sw'+(ES.mark?' on':'')+'" data-a="esmark" aria-label="Logo"></button></div>';
   h += '<div class="row" style="margin-top:14px"><button class="btn" data-a="essave"><i class="ti ti-download"></i>Guardar</button><button class="btn pri" data-a="esshare"><i class="ti ti-share"></i>Compartir</button></div>';
-  setTimeout(esAfterRender, 0);
+  queueMicrotask(esAfterRender);
   return h;
 }
 function esAfterRender(){
   const cv = $('#escv'); if (!cv) return;
   if (!esLogo) coverCanvas('data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="-50 -50 100 100"><defs><clipPath id="c"><circle r="46.5"/></clipPath></defs><g transform="rotate(20)" clip-path="url(#c)"><circle r="50" fill="#F6D3BA"/><path d="M60 -12 L60 -60 L-60 -60 L-60 -12 L-50 -12 A25 25 0 0 0 0 -12 A25 25 0 0 1 50 -12 Z" fill="#F2D86A"/><path d="M-50 -12 A25 25 0 0 0 0 -12 A25 25 0 0 1 50 -12" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g></svg>'), 200, 200).then(c => { esLogo = c; esDraw(); }).catch(()=>{});
   if (ES.photo && (!esImg || esImg.src !== ES.photo)) esLoadPhoto(ES.photo);
-  const draw = () => esDraw();
-  if (document.fonts && document.fonts.load) document.fonts.load('800 40px Nunito').then(draw, draw); else draw();
+  esDraw();
+  if (document.fonts && document.fonts.load && !esAfterRender.fontsOk) document.fonts.load('800 40px Nunito').then(() => { esAfterRender.fontsOk = true; esDraw(); }, ()=>{});
   let drag = null;
   cv.onpointerdown = e => { if (!esImg || ES.mode!=='foto') return; drag = {x:e.clientX, y:e.clientY, ox:ES.ox, oy:ES.oy}; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (!drag) return; const k = cv.width / cv.clientWidth; ES.ox = drag.ox + (e.clientX-drag.x)*k; ES.oy = drag.oy + (e.clientY-drag.y)*k; esSchedule(); };
