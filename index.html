@@ -72,7 +72,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--az)}
 .bars div.t{background:var(--am)}
 .dl{display:flex;gap:8px;font-size:11px;margin-top:4px;text-align:center}
 .dl span{flex:1}
-.acc{display:flex;gap:8px;margin-top:14px}
+.acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .acc button{flex:1;background:var(--az);color:#fff;border:0;border-radius:16px;padding:14px 4px;font-weight:800;font-size:14px;position:relative}
 .acc i{font-size:26px;color:var(--am);display:block;margin-bottom:4px}
 .soon{position:absolute;top:6px;right:6px;font-size:10px;background:var(--am);color:var(--az);border-radius:8px;padding:1px 6px}
@@ -217,7 +217,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 const CFG = {
   GOOGLE_CLIENT_ID: '684949292227-1e1nj3q5lepgh68rqin09b0nko9dk9vr.apps.googleusercontent.com'
 };
-const VERSION = '1.4';
+const VERSION = '1.5';
 const KEY = 'gymsis-datos';
 
 /* ---------- Frases del día ---------- */
@@ -283,7 +283,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2200); }
 
 /* ---------- Datos ---------- */
-const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, menuCopy:null, logros:{}, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
+const DEF = () => ({v:1, profile:null, acts:[], weights:[], phrases:[], recipes:[], seeded:false, cart:{items:[], extra:[], checked:{}}, menu:{}, menuCopy:null, logros:{}, sleep:[], sleepActive:null, drive:{auto:true, last:null, fileId:null, pending:false, connected:false}});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { S = null; }
 S = Object.assign(DEF(), S || {});
@@ -362,7 +362,7 @@ function render(keepScroll){
     app.innerHTML = name==='entreno' ? viewEntreno() : name==='perfil' ? viewPerfil() :
       name==='recetas' ? viewRecetas() : name==='receta' ? viewReceta(arg) : name==='editreceta' ? viewEditReceta(arg) :
       name==='batido' ? viewBatido() : name==='cesta' ? viewCesta() : name==='menu' ? viewMenu() :
-      name==='logros' ? viewLogros() : name==='estudio' ? viewEstudio() : name==='compartido' ? '<div class="empty" style="padding-top:60px">Recibiendo la receta…</div>' : viewInicio();
+      name==='logros' ? viewLogros() : name==='sueno' ? viewSueno() : name==='estudio' ? viewEstudio() : name==='compartido' ? '<div class="empty" style="padding-top:60px">Recibiendo la receta…</div>' : viewInicio();
     if (name==='compartido') receiveShared();
   }
   if (keepScroll) window.scrollTo(0,y);
@@ -449,7 +449,8 @@ function viewInicio(){
     '</div><div class="dl">'+days.map(d=>'<span>'+DIAS[(pd(d).getDay()+6)%7]+'</span>').join('')+'</div></div>';
   h += '<div class="acc"><button data-a="go" data-v="entreno"><i class="ti ti-run"></i>Entreno</button>'+
     '<button data-a="go" data-v="recetas"><i class="ti ti-blender"></i>Recetas</button>'+
-    '<button data-a="esnew"><i class="ti ti-camera"></i>Estudio</button></div>';
+    '<button data-a="esnew"><i class="ti ti-camera"></i>Estudio</button>'+
+    '<button data-a="go" data-v="sueno"><span style="display:block;height:26px;margin-bottom:4px">'+icoBateria(40,'#F2D86A')+'</span>'+(S.sleepActive?'Durmiendo…':'Sueño')+'</button></div>';
   h += logrosCard();
   return h;
 }
@@ -826,11 +827,11 @@ function scheduleBackup(){
 }
 
 /* ---------- Exportar / importar ---------- */
-function exportData(){ return {app:'gymSis', version:VERSION, date:new Date().toISOString(), profile:S.profile, acts:S.acts, weights:S.weights, phrases:S.phrases, recipes:S.recipes, seeded:S.seeded, cart:S.cart, menu:S.menu, logros:S.logros, seedMarked:S.seedMarked, photos:PHOTOS}; }
+function exportData(){ return {app:'gymSis', version:VERSION, date:new Date().toISOString(), profile:S.profile, acts:S.acts, weights:S.weights, phrases:S.phrases, recipes:S.recipes, seeded:S.seeded, cart:S.cart, menu:S.menu, logros:S.logros, sleep:S.sleep, sleepActive:S.sleepActive, seedMarked:S.seedMarked, photos:PHOTOS}; }
 function importData(d){
   if (!d || !d.profile || !Array.isArray(d.acts)) throw new Error('El archivo no es una copia de gymSis');
   S.profile = d.profile; S.acts = d.acts; S.weights = d.weights || []; S.phrases = d.phrases || [];
-  S.recipes = d.recipes || []; S.seeded = !!d.seeded || S.recipes.length>0; S.cart = d.cart || {items:[], extra:[], checked:{}}; S.menu = d.menu || {}; S.logros = d.logros || {}; S.seedMarked = !!d.seedMarked;
+  S.recipes = d.recipes || []; S.seeded = !!d.seeded || S.recipes.length>0; S.cart = d.cart || {items:[], extra:[], checked:{}}; S.menu = d.menu || {}; S.logros = d.logros || {}; S.sleep = d.sleep || []; S.sleepActive = d.sleepActive || null; S.seedMarked = !!d.seedMarked;
   if (d.photos) { PHOTOS = d.photos; DB.clear().then(()=>Promise.all(Object.keys(PHOTOS).map(k=>DB.set(k, PHOTOS[k])))).catch(()=>{}); }
   saveLocal(); updateExList();
 }
@@ -874,7 +875,7 @@ $('#importin').addEventListener('change', e => {
 });
 
 /* ---------- Enlaces de datos y acciones ---------- */
-const ROOTS = {w:()=>W.data, p:()=>P, f:()=>F, k:()=>K, t:()=>T, r:()=>RF, u:()=>UI, z:()=>BZ, m:()=>MS, e:()=>ES};
+const ROOTS = {w:()=>W.data, p:()=>P, f:()=>F, k:()=>K, t:()=>T, r:()=>RF, u:()=>UI, z:()=>BZ, m:()=>MS, e:()=>ES, s:()=>SL};
 document.addEventListener('input', e => {
   const b = e.target.dataset && e.target.dataset.bind; if (!b) return;
   const parts = b.split('.'); let o = ROOTS[parts[0]](); if (!o) return;
@@ -1805,6 +1806,106 @@ Object.assign(A, {
   actshare: v => { const a = S.acts.find(x=>x.id===v); if (a) openEstudio(actToEstudio(a)); },
   esnew: () => openEstudio(),
   recsocial: v => { const r = recById(v); if (!r) return; openEstudio({mode:'foto', mask:PHOTOS[v]?'arch':'none', photo:PHOTOS[v]||null, t1:r.title, t2:r.ing.slice(0,4).map(g=>g.name.toLowerCase()).join(' · '), color:r.cat==='batido'?'#F4C0D1':'#F2D86A'}); }
+});
+
+/* =====================================================
+   SUEÑO · batería de 8 horas
+   ===================================================== */
+const SLEEP_GOAL = 8; // horas, igual para todos
+const BAT_COLORS = ['#C9443A','#D85A30','#E8742F','#EF9F27','#F2C94C','#C9D45A','#8FC15A','#3B8C5A'];
+let sleepTimer = null;
+const hhmm = d => pad(d.getHours())+':'+pad(d.getMinutes());
+const fmtHM = min => { min = Math.round(min); const h = Math.floor(min/60), m = min%60; return h+' h '+pad(m); };
+function icoBateria(w, color){
+  return '<svg width="'+w+'" height="'+Math.round(w*0.62)+'" viewBox="0 0 42 26" aria-hidden="true"><rect x="2" y="2" width="33" height="22" rx="5" fill="none" stroke="'+color+'" stroke-width="3"/><rect x="36" y="9" width="4" height="8" rx="1.5" fill="'+color+'"/><rect x="6" y="6" width="6" height="14" rx="1.5" fill="'+color+'"/><rect x="14" y="6" width="6" height="14" rx="1.5" fill="'+color+'"/><rect x="22" y="6" width="6" height="14" rx="1.5" fill="'+color+'" opacity=".45"/></svg>';
+}
+function batterySVG(min){
+  const hrs = min/60; let g = '';
+  for (let i=0;i<8;i++){
+    const fill = Math.max(0, Math.min(1, hrs - i)), x = 14 + i*30;
+    g += '<rect x="'+x+'" y="20" width="26" height="80" rx="5" fill="rgba(255,255,255,.12)"/>';
+    if (fill > 0) g += '<rect x="'+x+'" y="'+(20 + 80*(1-fill)).toFixed(1)+'" width="26" height="'+(80*fill).toFixed(1)+'" rx="5" fill="'+BAT_COLORS[i]+'"/>';
+  }
+  return '<svg viewBox="0 0 280 120" width="100%" style="display:block;margin:12px 0 6px"><rect x="5" y="10" width="252" height="100" rx="16" fill="none" stroke="#fff" stroke-width="6"/><rect x="259" y="42" width="14" height="36" rx="5" fill="#fff"/>'+g+'</svg>';
+}
+function sleepByDay(d){ return S.sleep.filter(s=>s.date===d).reduce((a,s)=>a+s.min,0); }
+function sleepBars(days){
+  const t = today(), list = []; for (let i=days-1;i>=0;i--) list.push(addD(t,-i));
+  const vals = list.map(sleepByDay), goal = SLEEP_GOAL*60, mx = Math.max(goal*1.2, ...vals);
+  const W = 300, H = 130, pb = 18, pt = 6, gap = days>10 ? 2 : 8, bw = (W - gap*(days-1))/days;
+  const Y = v => pt + (1 - v/mx)*(H-pt-pb);
+  let s = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">';
+  list.forEach((d,i) => { const v = vals[i], x = i*(bw+gap), y = Y(v), h = Math.max(3, H-pb-y);
+    s += '<rect x="'+x.toFixed(1)+'" y="'+(H-pb-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+(days>10?2:6)+'" fill="'+(v>0?heat(v/goal):'#E6EAF2')+'"/>';
+    if (days<=10) s += '<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle" font-size="10" fill="#2E4A7A" font-family="Nunito,sans-serif">'+DIAS[(pd(d).getDay()+6)%7]+'</text>';
+    if (days<=10 && v>0) s += '<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-pb-h-4).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2E4A7A" font-family="Nunito,sans-serif">'+(v/60).toFixed(1).replace('.',',')+'</text>';
+  });
+  s += '<line x1="0" x2="'+W+'" y1="'+Y(goal).toFixed(1)+'" y2="'+Y(goal).toFixed(1)+'" stroke="#2E4A7A" stroke-width="1.2" stroke-dasharray="5 4"/>';
+  if (days>10) s += '<text x="0" y="'+(H-4)+'" font-size="10" fill="#2E4A7A" font-family="Nunito,sans-serif">hace '+days+' días</text><text x="'+W+'" y="'+(H-4)+'" text-anchor="end" font-size="10" fill="#2E4A7A" font-family="Nunito,sans-serif">hoy</text>';
+  const done = vals.filter(v=>v>0), avg = done.length ? done.reduce((a,b)=>a+b,0)/done.length : 0;
+  return {svg: s+'</svg>', avg};
+}
+function viewSueno(){
+  clearInterval(sleepTimer);
+  const act = S.sleepActive;
+  let h = '<div class="top"><div class="ttl"><button class="ib" data-a="go" data-v="inicio" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>Sueño</div><button class="btn" style="padding:7px 12px;font-size:13px" data-a="sleepmanual"><i class="ti ti-plus"></i>A mano</button></div>';
+  h += '<div class="card" style="background:#1F2F4D;border:0;color:#fff;text-align:center;padding:18px 14px">';
+  if (act) {
+    const min = (Date.now() - new Date(act).getTime())/60000;
+    h += '<div class="tag">Durmiendo desde las '+hhmm(new Date(act))+'</div><div id="sbat">'+batterySVG(min)+'</div>'+
+      '<div style="font-size:34px;font-weight:800" id="stime">'+fmtHM(min)+'</div><div class="muted" style="color:#fff">de tu meta de '+SLEEP_GOAL+' h</div>'+
+      '<button class="btn am full" style="margin-top:14px;font-size:17px" data-a="sleepend"><i class="ti ti-sun"></i>Levantarse</button>'+
+      '<button class="lnk" style="color:#fff;opacity:.75;margin-top:6px" data-a="sleepcancel">Cancelar, no me he dormido</button>';
+    sleepTimer = setInterval(() => { if (route()!=='sueno' || !S.sleepActive) { clearInterval(sleepTimer); return; } const m = (Date.now() - new Date(S.sleepActive).getTime())/60000; const b = $('#sbat'), t = $('#stime'); if (b) b.innerHTML = batterySVG(m); if (t) t.textContent = fmtHM(m); }, 20000);
+  } else {
+    const last = [...S.sleep].sort((a,b)=>a.end<b.end?1:-1)[0];
+    h += '<div class="tag">'+(last ? 'Última noche · '+fmtShort(last.date) : 'Tu batería de sueño')+'</div>'+batterySVG(last ? last.min : 0)+
+      '<div style="font-size:34px;font-weight:800">'+(last ? fmtHM(last.min) : '0 h 00')+'</div><div class="muted" style="color:#fff">'+(last ? hhmm(new Date(last.start))+' → '+hhmm(new Date(last.end))+' · meta '+SLEEP_GOAL+' h' : 'Pulsa Dormir al acostarte')+'</div>'+
+      '<button class="btn am full" style="margin-top:14px;font-size:17px" data-a="sleepstart"><i class="ti ti-moon"></i>Dormir</button>';
+  }
+  h += '</div>';
+  const days = UI.sleepView==='mes' ? 30 : 7, bars = sleepBars(days);
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="seg"><button class="'+(days===7?'on':'')+'" data-a="sleepview" data-v="semana">Semana</button><button class="'+(days===30?'on':'')+'" data-a="sleepview" data-v="mes">Mes</button></div>'+
+    '<span class="muted">'+(bars.avg ? 'media <b style="font-weight:800">'+fmtHM(bars.avg)+'</b>' : 'sin datos aún')+'</span></div>'+bars.svg+
+    '<div class="muted" style="margin-top:6px">Línea discontinua: '+SLEEP_GOAL+' horas. De rojo a verde según lo cerca que quedes.</div></div>';
+  const nights = [...S.sleep].sort((a,b)=>a.end<b.end?1:-1).slice(0,14);
+  h += '<div class="lbl">Noches</div>';
+  if (!nights.length) h += '<div class="empty">Todavía no hay noches registradas.</div>';
+  h += nights.map(n => '<div class="it" data-a="sleepedit" data-v="'+n.id+'">'+icoBateria(30, heat(n.min/(SLEEP_GOAL*60)))+'<div class="f"><div class="tt">'+fmtHM(n.min)+'</div><div class="muted">'+fmtShort(n.date)+' · '+hhmm(new Date(n.start))+' → '+hhmm(new Date(n.end))+'</div></div><button class="ib sm" data-a="sleepdel" data-v="'+n.id+'" aria-label="Borrar"><i class="ti ti-trash"></i></button></div>').join('');
+  return h;
+}
+let SL = null;
+function renderSleepForm(){
+  openSheet('<div class="top"><div class="ttl" style="font-size:19px"><i class="ti ti-moon"></i>'+(SL.id?'Editar noche':'Añadir noche')+'</div><button class="ib" data-a="close" aria-label="Cerrar"><i class="ti ti-x"></i></button></div>'+
+    '<div class="lbl first">Día que te levantaste</div><input type="date" data-bind="s.date" value="'+esc(SL.date)+'" max="'+today()+'">'+
+    '<div class="row"><div><div class="lbl">Me acosté</div><input type="time" data-bind="s.bed" value="'+esc(SL.bed)+'"></div><div><div class="lbl">Me levanté</div><input type="time" data-bind="s.up" value="'+esc(SL.up)+'"></div></div>'+
+    '<div class="err" id="slerr"></div><button class="btn pri full" style="margin-top:8px" data-a="sleepsave">Guardar</button>');
+}
+function sleepSave(start, end, id){
+  const min = (end - start)/60000;
+  if (!(min >= 20 && min <= 16*60)) return false;
+  const n = {id: id || uid(), start: start.toISOString(), end: end.toISOString(), date: iso(end), min: Math.round(min)};
+  const i = S.sleep.findIndex(x=>x.id===n.id); if (i>=0) S.sleep[i] = n; else S.sleep.push(n);
+  save(); return n;
+}
+Object.assign(A, {
+  sleepstart: () => { S.sleepActive = new Date().toISOString(); save(); render(true); toast('Que descanses'); },
+  sleepend: () => { const st = new Date(S.sleepActive), en = new Date(); const n = sleepSave(st, en);
+    S.sleepActive = null; save(); render(true);
+    if (n) toast('¡Buenos días! Has dormido '+fmtHM(n.min)); else toast('Menos de 20 minutos: no lo he guardado'); },
+  sleepcancel: () => { if (!confirm('¿Cancelar esta noche sin guardarla?')) return; S.sleepActive = null; save(); render(true); },
+  sleepview: v => { UI.sleepView = v; render(true); },
+  sleepmanual: () => { SL = {id:null, date:today(), bed:'23:30', up:'07:30'}; renderSleepForm(); },
+  sleepedit: v => { const n = S.sleep.find(x=>x.id===v); if (!n) return; SL = {id:n.id, date:n.date, bed:hhmm(new Date(n.start)), up:hhmm(new Date(n.end))}; renderSleepForm(); },
+  sleepsave: () => {
+    if (!SL.date || !SL.bed || !SL.up) { $('#slerr').textContent = 'Rellena el día y las dos horas'; return; }
+    const [uh, um] = SL.up.split(':').map(Number), [bh, bm] = SL.bed.split(':').map(Number);
+    const end = pd(SL.date); end.setHours(uh, um, 0, 0);
+    const start = pd(SL.date); start.setHours(bh, bm, 0, 0); if (start >= end) start.setDate(start.getDate()-1);
+    const n = sleepSave(start, end, SL.id);
+    if (!n) { $('#slerr').textContent = 'Revisa las horas: entre 20 minutos y 16 horas'; return; }
+    closeSheet(); SL = null; render(true); toast('Noche guardada'); },
+  sleepdel: v => { if (!confirm('¿Borrar esta noche?')) return; S.sleep = S.sleep.filter(x=>x.id!==v); save(); render(true); }
 });
 
 /* ---------- Arranque ---------- */
